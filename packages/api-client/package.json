@@ -1,0 +1,22 @@
+{
+  "name": "@ddr/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ddr/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@ddr/config": "workspace:*",
+    "typescript": "^5.7.2"
+  }
+}

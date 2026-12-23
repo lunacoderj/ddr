@@ -1,0 +1,4 @@
+{
+  "extends": "@ddr/config/tsconfig.base.json",
+  "include": ["src/**/*.ts"]
+}

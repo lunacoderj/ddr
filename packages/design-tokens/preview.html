@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DDR Unified Campus Platform — Design Token &amp; Component Preview</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700&family=Spline+Sans+Mono:wght@500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./tokens.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--ddr-background);
+        color: var(--ddr-on-background);
+        font-family: var(--ddr-font-body);
+        line-height: 1.5;
+        transition:
+          background-color var(--ddr-motion-state-duration) var(--ddr-motion-state-easing),
+          color var(--ddr-motion-state-duration) var(--ddr-motion-state-easing);
+      }
+      .shell {
+        max-width: var(--ddr-layout-max-width);
+        margin: 0 auto;
+        padding: var(--ddr-space-gutter-lg) var(--ddr-space-mobile-margin) var(--ddr-space-section);
+      }
+      header.topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--ddr-space-gutter-md);
+        padding: var(--ddr-space-gutter-md) var(--ddr-space-gutter-lg);
+        background: var(--ddr-surface-container-lowest);
+        border: 1px solid var(--ddr-outline-variant);
+        border-radius: var(--ddr-radius-lg);
+        box-shadow: var(--ddr-shadow-card);
+        margin-bottom: var(--ddr-space-gutter-xl);
+      }
+      .brand h1 {
+        margin: 0;
+        font-family: var(--ddr-font-display);
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--ddr-on-surface);
+      }
+      .brand p {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: var(--ddr-on-surface-variant);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: var(--ddr-touch-min);
+        padding: 8px 20px;
+        border-radius: var(--ddr-radius-md);
+        font-family: var(--ddr-font-body);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: background-color var(--ddr-motion-state-duration) var(--ddr-motion-state-easing);
+      }
+      .btn-primary {
+        background: var(--ddr-primary);
+        color: var(--ddr-on-primary);
+      }
+      .btn-primary:hover {
+        background: var(--ddr-primary-container);
+        color: var(--ddr-on-primary);
+      }
+      .btn-secondary {
+        background: var(--ddr-surface-container-lowest);
+        color: var(--ddr-primary);
+        border-color: var(--ddr-outline-variant);
+      }
+      .btn-accent {
+        background: var(--ddr-secondary);
+        color: var(--ddr-on-secondary);
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      section {
+        margin-bottom: var(--ddr-space-gutter-xl);
+      }
+      h2.sec {
+        margin: 0 0 var(--ddr-space-gutter-md);
+        font-family: var(--ddr-font-display);
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: -0.1px;
+      }
+      .grid {
+        display: grid;
+        gap: var(--ddr-space-gutter-md);
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      }
+      .grid-3 {
+        display: grid;
+        gap: var(--ddr-space-gutter-lg);
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      }
+      .card {
+        background: var(--ddr-surface-container-lowest);
+        border: 1px solid var(--ddr-outline-variant);
+        border-radius: var(--ddr-radius-lg);
+        padding: var(--ddr-space-gutter-lg);
+        box-shadow: var(--ddr-shadow-card);
+      }
+      .card-low {
+        background: var(--ddr-surface-container-low);
+        border: 1px solid var(--ddr-outline-variant);
+        border-radius: var(--ddr-radius-lg);
+        padding: var(--ddr-space-gutter-lg);
+      }
+      .swatch {
+        border-radius: var(--ddr-radius-md);
+        overflow: hidden;
+        border: 1px solid var(--ddr-outline-variant);
+        background: var(--ddr-surface-container-lowest);
+      }
+      .swatch-color {
+        height: 64px;
+        display: flex;
+        align-items: flex-end;
+        padding: 8px 12px;
+        font-family: var(--ddr-font-mono);
+        font-size: 12px;
+      }
+      .swatch-meta {
+        padding: 10px 12px;
+        font-size: 12px;
+      }
+      .swatch-meta strong {
+        display: block;
+        color: var(--ddr-on-surface);
+      }
+      .swatch-meta span {
+        color: var(--ddr-on-surface-variant);
+        font-family: var(--ddr-font-mono);
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: var(--ddr-radius-full);
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+      }
+      .mono {
+        font-family: var(--ddr-font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--ddr-outline-variant);
+      }
+      thead {
+        background: var(--ddr-surface-container-low);
+        color: var(--ddr-on-surface-variant);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .table-wrap {
+        overflow-x: auto;
+        background: var(--ddr-surface-container-lowest);
+        border: 1px solid var(--ddr-outline-variant);
+        border-radius: var(--ddr-radius-lg);
+      }
+      .empty-state {
+        border: 1px dashed var(--ddr-outline);
+        background: var(--ddr-surface-container-low);
+        border-radius: var(--ddr-radius-md);
+        padding: 16px;
+        font-size: 13px;
+        color: var(--ddr-on-surface-variant);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <h1>DDR Group of Institutions — Design Tokens Preview</h1>
+          <p>Source: Stitch project <span class="mono">3113432204029017224</span> · Free-first local verification</p>
+        </div>
+        <div class="row">
+          <span class="pill" style="background: var(--ddr-warning-container); color: var(--ddr-on-warning-container);">
+            Phase 1 Token Audit
+          </span>
+          <button type="button" class="btn btn-secondary" id="themeToggle" aria-label="Toggle dark theme">
+            Switch to Dark Theme
+          </button>
+        </div>
+      </header>
+
+      <section>
+        <h2 class="sec">1. Core Brand &amp; Surface Palette</h2>
+        <div class="grid">
+          <div class="swatch">
+            <div class="swatch-color" style="background: var(--ddr-primary); color: var(--ddr-on-primary);">on-primary</div>
+            <div class="swatch-meta"><strong>Primary</strong><span>--ddr-primary</span></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background: var(--ddr-secondary); color: var(--ddr-on-secondary);">on-secondary</div>
+            <div class="swatch-meta"><strong>Secondary</strong><span>--ddr-secondary</span></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background: var(--ddr-accent); color: var(--ddr-on-primary);">highlight</div>
+            <div class="swatch-meta"><strong>Accent Violet</strong><span>--ddr-accent</span></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background: var(--ddr-error); color: var(--ddr-on-error);">on-error</div>
+            <div class="swatch-meta"><strong>Error</strong><span>--ddr-error</span></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background: var(--ddr-background); color: var(--ddr-on-background);">background</div>
+            <div class="swatch-meta"><strong>Canvas Surface</strong><span>--ddr-background</span></div>
+          </div>
+          <div class="swatch">
+            <div class="swatch-color" style="background: var(--ddr-surface-container-low); color: var(--ddr-on-surface);">container-low</div>
+            <div class="swatch-meta"><strong>Surface Low</strong><span>--ddr-surface-container-low</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="sec">2. Three Colleges — Accent Tokens &amp; Honest Empty States</h2>
+        <div class="grid-3">
+          <article class="card">
+            <span class="pill" style="background: var(--ddr-paramedical-container); color: var(--ddr-on-paramedical-container);">Paramedical</span>
+            <h3 style="margin: 12px 0 6px; font-family: var(--ddr-font-display); font-size: 20px;">DDR Paramedical College</h3>
+            <p class="empty-state" style="margin: 12px 0 0;">
+              Course catalog, durations, intake, and official affiliation details are awaiting owner-supplied institutional records.
+            </p>
+          </article>
+          <article class="card">
+            <span class="pill" style="background: var(--ddr-nursing-container); color: var(--ddr-on-nursing-container);">Nursing</span>
+            <h3 style="margin: 12px 0 6px; font-family: var(--ddr-font-display); font-size: 20px;">DDR College of Nursing</h3>
+            <p class="empty-state" style="margin: 12px 0 0;">
+              Course catalog, durations, intake, and official affiliation details are awaiting owner-supplied institutional records.
+            </p>
+          </article>
+          <article class="card">
+            <span class="pill" style="background: var(--ddr-physio-container); color: var(--ddr-on-physio-container);">Physiotherapy</span>
+            <h3 style="margin: 12px 0 6px; font-family: var(--ddr-font-display); font-size: 20px;">DDR College of Physiotherapy</h3>
+            <p class="empty-state" style="margin: 12px 0 0;">
+              Course catalog, durations, intake, and official affiliation details are awaiting owner-supplied institutional records.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="sec">3. Semantic Badges &amp; Buttons (min 44px Android target)</h2>
+        <div class="card" style="display: flex; flex-direction: column; gap: 20px;">
+          <div class="row">
+            <span class="pill" style="background: var(--ddr-success-container); color: var(--ddr-on-success-container);">✓ Present</span>
+            <span class="pill" style="background: var(--ddr-warning-container); color: var(--ddr-on-warning-container);">◷ Data Pending</span>
+            <span class="pill" style="background: var(--ddr-error-container); color: var(--ddr-on-error-container);">! Action Required</span>
+            <span class="pill" style="background: var(--ddr-info-container); color: var(--ddr-on-info-container);">i Informational</span>
+            <span class="pill" style="background: var(--ddr-gold-crest-container); color: var(--ddr-on-gold-crest-container);">★ Gold Crest</span>
+            <span class="pill" style="background: var(--ddr-coral-rose-container); color: var(--ddr-on-coral-rose-container);">● Alert Accent</span>
+          </div>
+          <div class="row">
+            <button type="button" class="btn btn-primary">Explore as Public</button>
+            <button type="button" class="btn btn-secondary">Login to Your Account</button>
+            <button type="button" class="btn btn-accent">Submit Enquiry</button>
+            <button type="button" class="btn btn-primary" disabled>Disabled</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="sec">4. Typography Specimen</h2>
+        <div class="card" style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="font-family: var(--ddr-font-display); font-size: 36px; font-weight: 700; line-height: 42px; letter-spacing: -0.25px;">
+            Instrument Sans — Display Heading
+          </div>
+          <div style="font-family: var(--ddr-font-body); font-size: 16px; color: var(--ddr-on-surface-variant);">
+            Plus Jakarta Sans — Readable body copy tuned for prospective students, parents, faculty, and staff across affordable Android devices.
+          </div>
+          <div class="mono" style="font-size: 14px; color: var(--ddr-primary);">
+            Spline Sans Mono — Receipt / Student ID tabular format: PENDING-ADMIN-SYNC · ₹0.00
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="sec">5. Canonical Table &amp; Empty State</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Institution</th>
+                <th>Portal Scope</th>
+                <th>Verified Records Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>DDR Paramedical College</td>
+                <td>Public · Student · Faculty · Admin · Accountant</td>
+                <td><span class="pill" style="background: var(--ddr-warning-container); color: var(--ddr-on-warning-container);">Awaiting Official Data</span></td>
+              </tr>
+              <tr>
+                <td>DDR College of Nursing</td>
+                <td>Public · Student · Faculty · Admin · Accountant</td>
+                <td><span class="pill" style="background: var(--ddr-warning-container); color: var(--ddr-on-warning-container);">Awaiting Official Data</span></td>
+              </tr>
+              <tr>
+                <td>DDR College of Physiotherapy</td>
+                <td>Public · Student · Faculty · Admin · Accountant</td>
+                <td><span class="pill" style="background: var(--ddr-warning-container); color: var(--ddr-on-warning-container);">Awaiting Official Data</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const btn = document.getElementById("themeToggle");
+      btn.addEventListener("click", () => {
+        const root = document.documentElement;
+        const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        root.setAttribute("data-theme", next);
+        btn.textContent = next === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme";
+      });
+    </script>
+  </body>
+</html>

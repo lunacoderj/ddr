@@ -1,0 +1,22 @@
+{
+  "name": "ddr-group-of-institutions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unified digital platform monorepo for DDR Group of Institutions (Paramedical, Nursing, Physiotherapy).",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @ddr/api dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "clean": "turbo run clean"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2"
+  }
+}

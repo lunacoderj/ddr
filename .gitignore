@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Builds & caches
+.turbo/
+dist/
+build/
+.next/
+out/
+.expo/
+.wrangler/
+coverage/
+
+# Environment & secrets (NEVER COMMIT)
+.env
+.env.*
+!.env.example
+!.env.production.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.jks
+*.keystore
+*.p8
+*.p12
+google-services.json
+GoogleService-Info.plist
+
+# Local dev storage & logs
+.local-storage/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json

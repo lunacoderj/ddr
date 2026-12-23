@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "DDR Group of Institutions",
+    "slug": "ddr-group-of-institutions",
+    "scheme": "ddr-campus",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#FEF7FF",
+    "android": {
+      "package": "com.ddrinstitutions.campus",
+      "adaptiveIcon": {
+        "backgroundColor": "#340075"
+      },
+      "predictiveBackGestureEnabled": true
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

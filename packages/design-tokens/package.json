@@ -1,0 +1,32 @@
+{
+  "name": "@ddr/design-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens": "./src/tokens.ts",
+    "./native": "./src/native.ts",
+    "./tailwind": "./src/tailwind-preset.ts",
+    "./tokens.css": "./tokens.css",
+    "./tailwind-theme.css": "./tailwind-theme.css"
+  },
+  "files": [
+    "src/**/*.ts",
+    "tokens.css",
+    "tailwind-theme.css"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node --experimental-strip-types scripts/generate-css.ts && tsc --noEmit",
+    "generate": "node --experimental-strip-types scripts/generate-css.ts",
+    "test": "node --experimental-strip-types --test src/*.test.ts"
+  },
+  "devDependencies": {
+    "@ddr/config": "workspace:*",
+    "@types/node": "^22.10.1",
+    "typescript": "^5.7.2"
+  }
+}

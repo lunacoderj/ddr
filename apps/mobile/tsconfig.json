@@ -1,0 +1,10 @@
+{
+  "extends": "@ddr/config/tsconfig.expo.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "metro.config.js"]
+}
