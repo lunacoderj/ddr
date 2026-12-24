@@ -17,8 +17,10 @@ coverage/
 .env.*
 !.env.example
 !.env.production.example
+!.env.test.example
 .dev.vars
 .dev.vars.*
+!.dev.vars.example
 *.pem
 *.key
 *.jks

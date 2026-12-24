@@ -5,36 +5,58 @@ import { useAppTheme } from "@/hooks/use-app-theme";
 export function AppCard({
   children,
   tone = "lowest",
+  accentColor,
   style,
 }: {
   children: ReactNode;
-  tone?: "lowest" | "low";
+  tone?: "lowest" | "low" | "pure" | "inset";
+  accentColor?: string;
   style?: ViewStyle;
 }) {
-  const { theme, scheme } = useAppTheme();
+  const { soft, theme } = useAppTheme();
+
+  const backgroundColor =
+    tone === "inset"
+      ? soft.surfaceInset
+      : tone === "low"
+        ? soft.surfaceTint
+        : tone === "pure"
+          ? soft.surfacePure
+          : soft.surfaceRaised;
 
   return (
     <View
       style={[
         {
-          backgroundColor:
-            tone === "low"
-              ? theme.colors.surfaceContainerLow
-              : theme.colors.surfaceContainerLowest,
-          borderRadius: theme.radii.lg,
+          backgroundColor,
+          borderRadius: 22,
           borderCurve: "continuous",
           borderWidth: 1,
-          borderColor: theme.colors.outlineVariant,
+          borderTopColor: tone === "inset" ? soft.borderSubtle : soft.borderHighlight,
+          borderLeftColor: tone === "inset" ? soft.borderSubtle : soft.borderHighlight,
+          borderRightColor: tone === "inset" ? soft.borderHighlight : soft.borderSubtle,
+          borderBottomColor: tone === "inset" ? soft.borderHighlight : soft.borderSubtle,
           padding: theme.spacing.gutterMd,
           gap: theme.spacing.gutterSm,
-          boxShadow:
-            scheme === "dark"
-              ? "0 2px 12px rgba(0, 0, 0, 0.32)"
-              : "0 2px 10px rgba(29, 26, 34, 0.05)",
+          boxShadow: tone === "inset" ? soft.shadowInset : soft.shadowRaised,
+          overflow: "hidden",
         },
         style,
       ]}
     >
+      {accentColor ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 4,
+            backgroundColor: accentColor,
+          }}
+        />
+      ) : null}
       {children}
     </View>
   );

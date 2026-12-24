@@ -1,3 +1,4 @@
+import { ApiClientError, createApiClient } from "@ddr/api-client";
 import { AdmissionEnquirySchema } from "@ddr/contracts";
 import { NextResponse } from "next/server";
 
@@ -20,8 +21,10 @@ const MAX_DEV_BUFFER = 100;
 export async function POST(request: Request) {
   const isProd =
     process.env.APP_ENV === "production" || process.env.NODE_ENV === "production";
+  const apiBaseUrl =
+    process.env.DDR_API_BASE_URL?.trim() || process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
 
-  if (isProd) {
+  if (isProd && !apiBaseUrl) {
     return NextResponse.json(
       {
         error:
@@ -51,6 +54,45 @@ export async function POST(request: Request) {
       { error: "Please fix the highlighted fields.", fieldErrors },
       { status: 422 },
     );
+  }
+
+  if (apiBaseUrl) {
+    const client = createApiClient({ baseUrl: apiBaseUrl });
+    try {
+      const response = await client.submitPublicEnquiry({
+        ...parsed.data,
+        source: "web",
+      });
+      return NextResponse.json(
+        {
+          status: "persisted",
+          persisted: response.data.persisted,
+          referenceId: response.data.referenceCode,
+          receivedAtIso: response.data.receivedAtIso,
+          message: "Your admission enquiry has been received and recorded.",
+        },
+        { status: 201 },
+      );
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        return NextResponse.json(
+          {
+            error: err.message,
+            code: err.code,
+            fieldErrors: err.fieldErrors,
+            requestId: err.requestId,
+          },
+          { status: err.status >= 400 && err.status < 600 ? err.status : 502 },
+        );
+      }
+      return NextResponse.json(
+        {
+          error:
+            "Unable to reach the admission enquiry backend right now. Please try again later.",
+        },
+        { status: 503 },
+      );
+    }
   }
 
   const referenceId = `DEV-ENQ-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;

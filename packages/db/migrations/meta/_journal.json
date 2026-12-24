@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798085535823,
+      "tag": "0000_phase4_initial_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798085536000,
+      "tag": "0001_phase4_triggers_and_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798085537000,
+      "tag": "0002_phase4_rls_and_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798086500000,
+      "tag": "0003_phase5_auth_sessions_and_rls",
+      "breakpoints": true
+    }
+  ]
+}

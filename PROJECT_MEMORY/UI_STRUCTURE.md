@@ -77,5 +77,5 @@
 
 ## Planned Applications
 - `apps/web` — Public institutional website (**Phase 2 complete**)
-- `apps/mobile` — Android app with **Explore as Public** | **Login to Your Account** entry gate (**Phase 3 complete** — `src/app/index.tsx`, `(public)` 5 tabs, `college/[slug]`, `info/[topic]`, `login-info`)
+- `apps/mobile` — Android app with **Explore as Public** | **Login to Your Account** entry gate (**Phase 3 & 3.1 complete** — Colorful Neumorphic / Soft UI, curved heroes, floating rounded tab dock: `Home`, `Colleges`, `Courses`, `Notices`, `More`, plus nested `college/[slug]`, `course/[slug]`, `admissions`, `info/[topic]`, `login-info`, `+not-found`, and global `ErrorBoundary`)
 - `apps/admin` — Unified role-guarded portal host (`/principal`, `/super-admin`, `/faculty`, `/student`, `/accountant`) (Phase 6–8)

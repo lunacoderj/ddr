@@ -61,6 +61,12 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <Link
+            href="/login"
+            className="hidden min-h-[44px] items-center justify-center rounded-md border border-outline-variant bg-surface-container-low px-3.5 text-sm font-semibold text-on-surface transition-colors duration-120 hover:bg-surface-container sm:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            Login
+          </Link>
+          <Link
             href="/admissions"
             className="hidden min-h-[44px] items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-colors duration-120 hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:inline-flex"
           >
@@ -128,6 +134,13 @@ export function SiteHeader() {
               className="flex min-h-[44px] items-center rounded-md px-3 text-sm font-semibold text-on-surface hover:bg-surface-container-low"
             >
               Gallery
+            </Link>
+            <Link
+              href="/login"
+              onClick={() => setMenuOpen(false)}
+              className="mt-2 flex min-h-[44px] items-center justify-center rounded-md border border-outline-variant bg-surface-container-low px-4 text-sm font-semibold text-on-surface"
+            >
+              Login to Your Account
             </Link>
             <Link
               href="/admissions"

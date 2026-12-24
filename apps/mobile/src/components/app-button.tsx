@@ -17,32 +17,42 @@ export function AppButton({
 }: {
   label: string;
   onPress: () => void;
-  variant?: "primary" | "secondary" | "accent";
+  variant?: "primary" | "secondary" | "accent" | "heroLight";
   icon?: IconName;
   disabled?: boolean;
   loading?: boolean;
   fullWidth?: boolean;
   accessibilityHint?: string;
 }) {
-  const { theme } = useAppTheme();
+  const { theme, soft, scheme, font } = useAppTheme();
   const isDisabled = disabled || loading;
 
   const bg =
     variant === "primary"
-      ? theme.colors.primary
+      ? scheme === "dark"
+        ? soft.brandViolet
+        : soft.brandPrimary
       : variant === "accent"
-        ? theme.colors.secondary
-        : theme.colors.surfaceContainerLowest;
+        ? soft.brandBlue
+        : variant === "heroLight"
+          ? "#FFFFFF"
+          : soft.surfacePure;
 
   const fg =
-    variant === "primary"
-      ? theme.colors.onPrimary
-      : variant === "accent"
-        ? theme.colors.onSecondary
-        : theme.colors.primary;
+    variant === "primary" || variant === "accent"
+      ? "#FFFFFF"
+      : variant === "heroLight"
+        ? soft.brandPrimary
+        : scheme === "dark"
+          ? theme.colors.primary
+          : soft.brandPrimary;
 
-  const borderColor =
-    variant === "secondary" ? theme.colors.outlineVariant : "transparent";
+  const shadow =
+    variant === "primary"
+      ? soft.shadowPrimary
+      : variant === "accent"
+        ? soft.shadowAccent
+        : soft.shadowRaisedSm;
 
   return (
     <Pressable
@@ -51,21 +61,31 @@ export function AppButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => ({
-        minHeight: theme.layout.recommendedTouchTarget,
+        minHeight: 50,
         width: fullWidth ? "100%" : undefined,
         paddingHorizontal: theme.spacing.gutterLg,
-        paddingVertical: 12,
-        borderRadius: theme.radii.md,
+        paddingVertical: 13,
+        borderRadius: 16,
         borderCurve: "continuous",
         backgroundColor: bg,
-        borderWidth: variant === "secondary" ? 1 : 0,
-        borderColor,
+        borderWidth: 1,
+        borderTopColor:
+          variant === "secondary" ? soft.borderHighlight : "rgba(255,255,255,0.28)",
+        borderLeftColor:
+          variant === "secondary" ? soft.borderHighlight : "rgba(255,255,255,0.22)",
+        borderRightColor:
+          variant === "secondary" ? soft.borderSubtle : "rgba(0,0,0,0.12)",
+        borderBottomColor:
+          variant === "secondary" ? soft.borderSubtle : "rgba(0,0,0,0.18)",
+        boxShadow: isDisabled ? undefined : shadow,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
         gap: theme.spacing.gutterSm,
-        opacity: isDisabled ? 0.5 : pressed ? 0.85 : 1,
+        opacity: isDisabled ? 0.55 : pressed ? 0.92 : 1,
+        transform: [{ scale: pressed && !isDisabled ? 0.975 : 1 }],
       })}
     >
       {loading ? (
@@ -74,10 +94,12 @@ export function AppButton({
         <MaterialIcons name={icon} size={20} color={fg} />
       ) : null}
       <Text
+        numberOfLines={1}
         style={{
           color: fg,
           fontSize: theme.typography.labelLg.fontSize,
-          fontWeight: "600",
+          letterSpacing: 0.15,
+          ...font("bodyBold"),
         }}
       >
         {label}

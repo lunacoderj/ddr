@@ -27,6 +27,14 @@ export const UserRoleSchema = z.enum([
 ]);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
+export const ROLE_LABELS: Record<UserRole, string> = {
+  super_admin: "Super Admin",
+  principal: "Principal",
+  faculty: "Faculty",
+  student: "Student",
+  accountant: "Accountant",
+};
+
 export const AppEnvSchema = z.enum(["development", "staging", "production"]);
 export type AppEnv = z.infer<typeof AppEnvSchema>;
 
@@ -51,3 +59,103 @@ export const PaymentProviderSchema = z.enum([
   "razorpay_live",
 ]);
 export type PaymentProviderMode = z.infer<typeof PaymentProviderSchema>;
+
+/**
+ * Phase 4 domain lifecycle enums shared across DB, API, Web, and Mobile.
+ */
+export const AccountStatusSchema = z.enum([
+  "pending",
+  "active",
+  "suspended",
+  "deactivated",
+]);
+export type AccountStatus = z.infer<typeof AccountStatusSchema>;
+
+export const EnquiryStatusSchema = z.enum([
+  "new",
+  "contacted",
+  "follow_up",
+  "admitted",
+  "closed",
+]);
+export type EnquiryStatus = z.infer<typeof EnquiryStatusSchema>;
+
+export const EnquirySourceSchema = z.enum(["web", "mobile", "api"]);
+export type EnquirySource = z.infer<typeof EnquirySourceSchema>;
+
+export const AttendanceStatusSchema = z.enum([
+  "present",
+  "absent",
+  "late",
+  "excused",
+]);
+export type AttendanceStatus = z.infer<typeof AttendanceStatusSchema>;
+
+export const LedgerEntryTypeSchema = z.enum([
+  "debit",
+  "credit",
+  "adjustment",
+  "refund",
+  "fine",
+  "waiver",
+]);
+export type LedgerEntryType = z.infer<typeof LedgerEntryTypeSchema>;
+
+export const PaymentModeSchema = z.enum([
+  "online",
+  "cash",
+  "upi",
+  "bank_transfer",
+  "cheque",
+  "dd",
+]);
+export type PaymentMode = z.infer<typeof PaymentModeSchema>;
+
+export const PaymentStatusSchema = z.enum([
+  "initiated",
+  "pending",
+  "captured",
+  "failed",
+  "refunded",
+  "reconciling",
+]);
+export type PaymentStatus = z.infer<typeof PaymentStatusSchema>;
+
+export const RefundStatusSchema = z.enum([
+  "requested",
+  "approved",
+  "rejected",
+  "processed",
+]);
+export type RefundStatus = z.infer<typeof RefundStatusSchema>;
+
+export const DeviceStatusSchema = z.enum([
+  "active",
+  "pending_approval",
+  "revoked",
+]);
+export type DeviceStatus = z.infer<typeof DeviceStatusSchema>;
+
+export const WorkstationStatusSchema = z.enum([
+  "active",
+  "pending_approval",
+  "revoked",
+]);
+export type WorkstationStatus = z.infer<typeof WorkstationStatusSchema>;
+
+export const NotificationChannelSchema = z.enum([
+  "in_app",
+  "push",
+  "sms",
+  "email",
+]);
+export type NotificationChannel = z.infer<typeof NotificationChannelSchema>;
+
+export const NotificationStatusSchema = z.enum([
+  "queued",
+  "sent",
+  "delivered",
+  "failed",
+]);
+export type NotificationStatus = z.infer<typeof NotificationStatusSchema>;
+

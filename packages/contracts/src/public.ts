@@ -114,6 +114,7 @@ export const AdmissionEnquirySchema = z.object({
     .or(z.literal("")),
   collegeSlug: CollegeSlugSchema,
   programInterest: z.string().trim().max(120).optional().or(z.literal("")),
+  qualification: z.string().trim().max(120).optional().or(z.literal("")),
   message: z.string().trim().max(1000).optional().or(z.literal("")),
   consentAccepted: z.literal(true, {
     errorMap: () => ({

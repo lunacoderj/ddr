@@ -73,4 +73,34 @@ None.
 
 ### 2026-12-23 — `react-native 0.89.1` peer warning (`react@19.0.0` vs `^19.3.0`)
 - **Symptoms**: `pnpm install` warned unmet peer `react@^19.3.0` (`found 19.0.0`) inside `apps/mobile`.
-- **Status**: Open minor advisory (Expo Android Hermes export succeeded cleanly; align React version before Expo Go device testing / Phase 10).
+- **Fix**: Aligned `react` to `19.3.0` (matching Expo SDK 58 bundled `react` & `react-dom@19.3.0`).
+- **Testing**: `pnpm install` completed cleanly with zero peer warnings; `pnpm -r typecheck` (`9/9`) and `export:android` passed.
+- **Status**: Fixed
+
+### 2026-12-23 — Linux `turbo run typecheck` `Exec format error (os error 8)`
+- **Symptoms**: Running `pnpm typecheck` (`turbo run typecheck`) inside the remote Linux VM exited with `unable to spawn child process: Exec format error (os error 8)`.
+- **Workaround / Status**: Open tooling advisory for `turbo@2.11.17` spawning in this Linux container; `pnpm -r typecheck` and `pnpm -r --if-present test` execute all workspace packages cleanly (`9/9`, `31/31`).
+
+### 2026-12-23 — `@ddr/mobile` touch targets, tablet card alignment, and font asset bloat
+- **Symptoms**: `See all` (`36px`), clear search button (`36×36`), filter/college chips (`40px`) fell below `44px`; barrel `@expo-google-fonts/*` imports bundled ~22 unused font files; tablet college cards had unequal heights; horizontal filter chips clipped labels on narrow screens.
+- **Fix**: Raised all interactive targets to `>= 44px`, switched tab bar to `useSafeAreaInsets().bottom`, switched font imports to weight-specific subpaths (6 `.ttf` files), set `alignItems: "stretch"` + `flex: 1` on tablet college cards, and wrapped `FilterBar` chips cleanly.
+- **Testing**: Visually verified across 16 Playwright screenshots (`0` overflow, `0` errors).
+- **Status**: Fixed
+
+### 2026-12-24 — Phase 3.1 `FloatingTabBar` SDK 58 props, `MoreScreen` overlap, and hero CTA wrap
+- **Symptoms**: (1) `tsc --noEmit` reported missing `navigation` prop on custom `tabBar` in Expo SDK 58 / React Navigation 8 (uses `emitter`, `navigateToTab`, `insets`); (2) `"INSTITUTION"` heading overlapped the bottom purple curved hero edge on `MoreScreen`; (3) `"Admission Enquiry"` / `"Explore Courses"` wrapped to 2 lines on `360px`–`390px` phone widths.
+- **Fix**: Updated `FloatingTabBar` to match the SDK 58 `emitter`/`navigateToTab`/`insets` signature with guarded `defaultPrevented` check; added `overlapHero={false}` on `MoreScreen`; used single-line `"Enquiry"` / `"Courses"` on phones (keeping full labels on tablets).
+- **Testing**: `pnpm -r typecheck` (`9/9`), `pnpm -r test` (`31/31`), `export:android` (`3.2MB`), and 23 Playwright screenshots (`0` errors, `0` overflow, `0` touch issues `< 44px`).
+- **Status**: Fixed
+
+### 2026-12-24 — Phase 4 `protect_super_admin_profile()` NULL-boolean bypass & rollback/route fixes
+- **Symptoms**: (1) PGlite test caught that `UPDATE user_profiles SET full_name = 'Hijacked'` succeeded when `app.current_actor_is_super_admin` was unset (`current_setting(..., true)` returned `NULL`, so `NOT (NULL = 'true')` evaluated falsy in PL/pgSQL); (2) `rollback/0000_phase4_rollback.sql` omitted `DROP TYPE IF EXISTS public.refund_kind;`; (3) `apps/api/src/routes/public.ts` had an unused direct `zod` import failing `tsc --noEmit`.
+- **Fix**: Wrapped GUC comparison with `COALESCE(current_setting('app.current_actor_is_super_admin', true) = 'true', false)`; added `refund_kind` drop to rollback SQL; removed direct `zod` import and used structural `issues` type.
+- **Testing**: `@ddr/db` (`4/4` on PGlite), `@ddr/api` (`14/14`), `pnpm -r typecheck` (`8/8`), `wrangler deploy --dry-run` (`856.41 KiB`).
+- **Status**: Fixed
+
+### 2026-12-24 — Phase 5 SQL column, PUBLIC function grant, and shared token fixes
+- **Symptoms**: (1) `getStudentOwnAttendance` returned `503` because query referenced `subjects.name` instead of `subjects.title`; (2) `get_class_*_attendance_average*` functions relied only on `REVOKE ... FROM anon` without revoking default PostgreSQL `PUBLIC` execute grant; (3) `auth-repository.ts` shorthand `newMobileE164`, missing `ROLE_LABELS` export in `@ddr/contracts`, mobile `soft.surfaceSunken` token typo, and `ApiContext` rejecting `AuthVariables`.
+- **Fix**: Switched to `sub.title`; added explicit `REVOKE ALL ON FUNCTION ... FROM PUBLIC, anon;`; fixed `newMobileE164: newPhoneE164`; exported `ROLE_LABELS` from `@ddr/contracts`; switched mobile input to `soft.surfaceInset`; widened `ApiContext` `Variables` to `any`.
+- **Testing**: `pnpm -r typecheck` (`8/8`), `pnpm -r --if-present test` (`41/41`), Wrangler dry-run (`953.20 KiB`), `next build` (`22/22`), Android export (`3.2MB`).
+- **Status**: Fixed

@@ -1,86 +1,122 @@
+import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { ScrollView, Text, View } from "react-native";
+import type { ComponentProps } from "react";
+import { Text, View } from "react-native";
 import { AppButton } from "@/components/app-button";
 import { AppCard } from "@/components/app-card";
 import { CollegeBadge } from "@/components/college-badge";
+import { FadeInView } from "@/components/fade-in-view";
+import { ScreenContainer } from "@/components/screen-container";
+import {
+  CurvedHero,
+  SoftIconWell,
+  SoftSurface,
+  SoftThemeToggle,
+  type SoftTone,
+} from "@/components/soft-surface";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useResponsive } from "@/hooks/use-responsive";
 import { getPublicColleges } from "@/lib/public-data";
 
+type IconName = ComponentProps<typeof MaterialIcons>["name"];
+
+const COLLEGE_ICONS: Record<"paramedical" | "nursing" | "physiotherapy", { icon: IconName; tone: SoftTone }> = {
+  paramedical: { icon: "biotech", tone: "purple" },
+  nursing: { icon: "local-hospital", tone: "teal" },
+  physiotherapy: { icon: "accessibility-new", tone: "blue" },
+};
+
 export function CollegesScreen() {
-  const { theme } = useAppTheme();
+  const { theme, font } = useAppTheme();
+  const { isTablet } = useResponsive();
   const colleges = getPublicColleges();
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
-      contentContainerStyle={{
-        padding: theme.spacing.mobilePageMargin,
-        gap: theme.spacing.gutterMd,
-        paddingBottom: 32,
-      }}
+    <ScreenContainer
+      hasFloatingTabBar
+      hero={
+        <CurvedHero
+          title="Our Colleges"
+          subtitle="Select a constituent college to view verified programs, faculty, facilities, and circulars."
+          eyebrow={<CollegeBadge slug="group" onHero />}
+          trailing={<SoftThemeToggle onHero />}
+        />
+      }
     >
-      <Text
+      <FadeInView
         style={{
-          color: theme.colors.onSurfaceVariant,
-          fontSize: theme.typography.bodyMd.fontSize,
+          flexDirection: isTablet ? "row" : "column",
+          flexWrap: isTablet ? "wrap" : "nowrap",
+          alignItems: isTablet ? "stretch" : undefined,
+          gap: 16,
         }}
       >
-        Select a constituent college to view published programs, faculty, facilities, and
-        notices.
-      </Text>
-
-      {colleges.map((college) => (
-        <AppCard key={college.slug} style={{ gap: 12, padding: 18 }}>
-          <CollegeBadge slug={college.slug} />
-          <Text
-            style={{
-              color: theme.colors.onSurface,
-              fontSize: theme.typography.headlineSm.fontSize,
-              fontWeight: "700",
-            }}
-          >
-            {college.name}
-          </Text>
-          <View
-            style={{
-              borderRadius: theme.radii.md,
-              borderWidth: 1,
-              borderStyle: "dashed",
-              borderColor: theme.colors.outline,
-              backgroundColor: theme.colors.surfaceContainerLow,
-              padding: 12,
-            }}
-          >
-            <Text
+        {colleges.map((college) => {
+          const accent = theme.college[college.slug];
+          const meta = COLLEGE_ICONS[college.slug];
+          return (
+            <AppCard
+              key={college.slug}
+              tone="pure"
+              accentColor={accent.primary}
               style={{
-                color: theme.colors.onSurfaceVariant,
-                fontSize: theme.typography.bodySm.fontSize,
+                gap: 14,
+                padding: 20,
+                paddingTop: 22,
+                width: isTablet ? "48.5%" : "100%",
               }}
             >
-              {college.affiliationText ??
-                "Official overview, regulatory approvals, and course directory awaiting verified publication."}
-            </Text>
-          </View>
-          <View style={{ gap: 8 }}>
-            <AppButton
-              label="View College"
-              icon="arrow-forward"
-              onPress={() => router.push(`/college/${college.slug}`)}
-            />
-            <AppButton
-              label="Admission Enquiry"
-              variant="secondary"
-              onPress={() =>
-                router.push({
-                  pathname: "/(public)/admissions",
-                  params: { college: college.slug },
-                })
-              }
-            />
-          </View>
-        </AppCard>
-      ))}
-    </ScrollView>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <SoftIconWell icon={meta.icon} tone={meta.tone} size={50} radius={16} filled />
+                <CollegeBadge slug={college.slug} />
+              </View>
+
+              <Text
+                style={{
+                  color: theme.colors.onSurface,
+                  fontSize: 20,
+                  lineHeight: 26,
+                  ...font("displayBold"),
+                }}
+              >
+                {college.name}
+              </Text>
+
+              <SoftSurface variant="inset" radius={16} style={{ padding: 13 }}>
+                <Text
+                  style={{
+                    color: theme.colors.onSurfaceVariant,
+                    fontSize: 13,
+                    lineHeight: 19,
+                    ...font("bodyRegular"),
+                  }}
+                >
+                  {college.affiliationText ??
+                    "Information will be updated soon. Official overview, approvals, and courses are awaiting verified publication."}
+                </Text>
+              </SoftSurface>
+
+              <View style={{ gap: 10 }}>
+                <AppButton
+                  label="View College Details"
+                  icon="arrow-forward"
+                  onPress={() => router.push(`/college/${college.slug}`)}
+                />
+                <AppButton
+                  label="Admission Enquiry"
+                  variant="secondary"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/admissions",
+                      params: { college: college.slug },
+                    })
+                  }
+                />
+              </View>
+            </AppCard>
+          );
+        })}
+      </FadeInView>
+    </ScreenContainer>
   );
 }

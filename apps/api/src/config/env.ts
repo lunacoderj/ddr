@@ -2,6 +2,7 @@ import { ServerEnvSchema, type ServerEnv } from "@ddr/contracts";
 
 export interface WorkerBindings extends Record<string, unknown> {
   MEDIA_BUCKET?: R2Bucket;
+  HYPERDRIVE?: { connectionString: string };
 }
 
 /**

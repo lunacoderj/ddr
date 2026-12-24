@@ -87,6 +87,10 @@ export function getPublicCourses(collegeSlug?: CollegeSlug): PublicCourse[] {
   return collegeSlug ? published.filter((c) => c.collegeSlug === collegeSlug) : published;
 }
 
+export function getPublicCourseBySlug(slug: string): PublicCourse | null {
+  return getPublicCourses().find((c) => c.slug === slug) ?? null;
+}
+
 export function getPublicFaculty(collegeSlug?: CollegeSlug): PublicFacultyMember[] {
   const published = filterPublished(FACULTY_SOURCE);
   return collegeSlug ? published.filter((f) => f.collegeSlug === collegeSlug) : published;

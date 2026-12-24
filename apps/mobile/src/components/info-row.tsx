@@ -2,6 +2,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { SoftIconWell, type SoftTone } from "./soft-surface";
 
 type IconName = ComponentProps<typeof MaterialIcons>["name"];
 
@@ -11,51 +12,43 @@ export function InfoRow({
   subtitle,
   onPress,
   trailingLabel,
+  tone = "violet",
+  showDivider = false,
 }: {
   icon: IconName;
   title: string;
   subtitle?: string;
   onPress: () => void;
   trailingLabel?: string;
+  tone?: SoftTone;
+  showDivider?: boolean;
 }) {
-  const { theme } = useAppTheme();
+  const { theme, soft, font } = useAppTheme();
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       style={({ pressed }) => ({
-        minHeight: 56,
+        minHeight: 62,
         flexDirection: "row",
         alignItems: "center",
-        gap: 12,
-        paddingHorizontal: theme.spacing.gutterMd,
-        paddingVertical: 12,
-        backgroundColor: pressed
-          ? theme.colors.surfaceContainer
-          : theme.colors.surfaceContainerLowest,
+        gap: 13,
+        paddingHorizontal: 15,
+        paddingVertical: 11,
+        backgroundColor: pressed ? soft.surfaceInset : soft.surfacePure,
+        borderBottomWidth: showDivider ? 1 : 0,
+        borderBottomColor: soft.borderSubtle,
       })}
     >
-      <View
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: theme.radii.md,
-          borderCurve: "continuous",
-          backgroundColor: theme.accent.container,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <MaterialIcons name={icon} size={20} color={theme.accent.onContainer} />
-      </View>
+      <SoftIconWell icon={icon} tone={tone} size={42} radius={14} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text
           style={{
             color: theme.colors.onSurface,
-            fontSize: theme.typography.titleSm.fontSize,
-            fontWeight: "600",
+            fontSize: 14.5,
+            ...font("bodyBold"),
           }}
         >
           {title}
@@ -64,7 +57,9 @@ export function InfoRow({
           <Text
             style={{
               color: theme.colors.onSurfaceVariant,
-              fontSize: theme.typography.bodySm.fontSize,
+              fontSize: 12,
+              lineHeight: 16,
+              ...font("bodyRegular"),
             }}
           >
             {subtitle}
@@ -72,21 +67,41 @@ export function InfoRow({
         ) : null}
       </View>
       {trailingLabel ? (
-        <Text
+        <View
           style={{
-            color: theme.colors.primary,
-            fontSize: theme.typography.labelMd.fontSize,
-            fontWeight: "600",
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: theme.radii.full,
+            backgroundColor: theme.accent.container,
           }}
         >
-          {trailingLabel}
-        </Text>
+          <Text
+            style={{
+              color: theme.accent.onContainer,
+              fontSize: 12,
+              ...font("bodyBold"),
+            }}
+          >
+            {trailingLabel}
+          </Text>
+        </View>
       ) : (
-        <MaterialIcons
-          name="chevron-right"
-          size={22}
-          color={theme.colors.onSurfaceVariant}
-        />
+        <View
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 15,
+            backgroundColor: soft.surfaceTint,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <MaterialIcons
+            name="chevron-right"
+            size={18}
+            color={theme.colors.onSurfaceVariant}
+          />
+        </View>
       )}
     </Pressable>
   );

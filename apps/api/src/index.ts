@@ -1,10 +1,58 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import type { PublicRepository } from "@ddr/db";
 import { createAdapters } from "./adapters/index.ts";
+import { MemoryRateLimitProvider, UpstashRateLimitProvider } from "./adapters/rate-limit.ts";
+import type { RateLimitProvider } from "./adapters/types.ts";
 import { loadServerEnv, type WorkerBindings } from "./config/env.ts";
+import { errorResponse, handleApiError } from "./middleware/error-handler.ts";
+import { loggerMiddleware } from "./middleware/logger.ts";
+import { requestIdMiddleware, type RequestVariables } from "./middleware/request-id.ts";
+import { createAuthRouter } from "./routes/auth.ts";
+import { createProtectedRouters } from "./routes/protected.ts";
+import { createPublicRouter } from "./routes/public.ts";
+import {
+  createDatabaseService,
+  type DatabaseService,
+  type InjectedRepositories,
+} from "./services/database.ts";
 
-export function createApp() {
-  const app = new Hono<{ Bindings: WorkerBindings }>();
+export interface CreateAppOptions {
+  /** Optional injected public repository or full repository bundle for tests. */
+  repository?: PublicRepository;
+  repositories?: InjectedRepositories;
+  /** Optional custom database service override. */
+  databaseService?: DatabaseService;
+  /** Optional custom rate-limit provider override for tests. */
+  rateLimitProvider?: RateLimitProvider;
+}
+
+export function createApp(options: CreateAppOptions = {}) {
+  const app = new Hono<{ Bindings: WorkerBindings; Variables: RequestVariables }>();
+
+  // Persistent per-app memory rate limiter for local dev/testing (never allowed in production).
+  const sharedMemoryRateLimiter = new MemoryRateLimitProvider();
+
+  const resolveRateLimiter = (rawEnv: Record<string, unknown>): RateLimitProvider => {
+    if (options.rateLimitProvider) {
+      return options.rateLimitProvider;
+    }
+    const env = loadServerEnv(rawEnv);
+    if (env.RATE_LIMIT_PROVIDER === "upstash") {
+      return new UpstashRateLimitProvider(
+        env.UPSTASH_REDIS_REST_URL!,
+        env.UPSTASH_REDIS_REST_TOKEN!,
+      );
+    }
+    return sharedMemoryRateLimiter;
+  };
+
+  const databaseService =
+    options.databaseService ??
+    createDatabaseService(options.repositories ?? options.repository);
+
+  app.use("*", requestIdMiddleware);
+  app.use("*", loggerMiddleware);
 
   app.use("*", async (c, next) => {
     const env = loadServerEnv(c.env ?? {});
@@ -15,12 +63,14 @@ export function createApp() {
     const corsMiddleware = cors({
       origin: (origin) => (allowedOrigins.includes(origin) ? origin : ""),
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowHeaders: ["Content-Type", "Authorization"],
+      allowHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+      exposeHeaders: ["X-Request-Id", "X-RateLimit-Limit", "X-RateLimit-Remaining", "Retry-After"],
       credentials: true,
     });
     return corsMiddleware(c, next);
   });
 
+  // Legacy root health check preserved for backward compatibility
   app.get("/health", (c) => {
     const env = loadServerEnv(c.env ?? {});
     return c.json({
@@ -36,7 +86,7 @@ export function createApp() {
   app.get("/api/v1/meta/adapters", (c) => {
     const env = loadServerEnv(c.env ?? {});
     if (env.APP_ENV === "production" || env.NODE_ENV === "production") {
-      return c.json({ error: "Not found" }, 404);
+      return errorResponse(c, 404, "NOT_FOUND", "Not found.");
     }
     const adapters = createAdapters(env, c.env ?? {});
     return c.json({
@@ -53,12 +103,18 @@ export function createApp() {
     });
   });
 
-  app.notFound((c) => c.json({ error: "Not found" }, 404));
+  // Phase 4 v1 public & health router
+  app.route("/api/v1", createPublicRouter({ databaseService, resolveRateLimiter }));
 
-  app.onError((err, c) => {
-    console.error("Unhandled API error:", err.message);
-    return c.json({ error: "Internal server error" }, 500);
-  });
+  // Phase 5 authentication & protected RBAC routers
+  app.route("/api/v1/auth", createAuthRouter({ databaseService, resolveRateLimiter }));
+  const protectedRouters = createProtectedRouters(databaseService);
+  app.route("/api/v1/attendance", protectedRouters.attendance);
+  app.route("/api/v1/fees", protectedRouters.fees);
+  app.route("/api/v1/admin", protectedRouters.admin);
+
+  app.notFound((c) => errorResponse(c, 404, "NOT_FOUND", "Route not found."));
+  app.onError((err, c) => handleApiError(err, c));
 
   return app;
 }

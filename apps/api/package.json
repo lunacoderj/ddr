@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@ddr/contracts": "workspace:*",
+    "@ddr/db": "workspace:*",
     "@ddr/utils": "workspace:*",
     "hono": "^4.6.14"
   },

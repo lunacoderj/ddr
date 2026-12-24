@@ -1,8 +1,20 @@
+import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { ScrollView, Text, View } from "react-native";
+import type { ComponentProps } from "react";
+import { Pressable, Text, View } from "react-native";
 import { AppButton } from "@/components/app-button";
+import { AppCard } from "@/components/app-card";
 import { CollegeBadge } from "@/components/college-badge";
 import { EmptyState } from "@/components/empty-state";
+import { FadeInView } from "@/components/fade-in-view";
+import { ScreenContainer } from "@/components/screen-container";
+import {
+  CurvedHero,
+  SoftIconWell,
+  SoftSurface,
+  SoftThemeToggle,
+  type SoftTone,
+} from "@/components/soft-surface";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import {
   getPublicCollegeBySlug,
@@ -12,130 +24,213 @@ import {
   getPublicNotices,
 } from "@/lib/public-data";
 
+type IconName = ComponentProps<typeof MaterialIcons>["name"];
+
+const COLLEGE_THEME_META: Record<
+  "paramedical" | "nursing" | "physiotherapy",
+  { icon: IconName; tone: SoftTone; heroLight: string; heroDark: string }
+> = {
+  paramedical: {
+    icon: "biotech",
+    tone: "purple",
+    heroLight: "#5B21B6",
+    heroDark: "#311669",
+  },
+  nursing: {
+    icon: "local-hospital",
+    tone: "teal",
+    heroLight: "#0F766E",
+    heroDark: "#0D4A46",
+  },
+  physiotherapy: {
+    icon: "accessibility-new",
+    tone: "blue",
+    heroLight: "#1D4ED8",
+    heroDark: "#173482",
+  },
+};
+
 export function CollegeDetailScreen({ slug }: { slug: string }) {
-  const { theme } = useAppTheme();
+  const { theme, scheme, font } = useAppTheme();
   const college = getPublicCollegeBySlug(slug);
+
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(public)/colleges");
+  };
 
   if (!college) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: theme.colors.background,
-          padding: theme.spacing.gutterLg,
-          justifyContent: "center",
-        }}
+      <ScreenContainer
+        hero={
+          <CurvedHero
+            title="College Not Found"
+            subtitle="The requested college page does not exist or is not published."
+            showBack
+            onBack={handleBack}
+            trailing={<SoftThemeToggle onHero />}
+          />
+        }
       >
         <EmptyState
           icon="error-outline"
+          tone="coral"
           title="College not found"
           description="The requested college page does not exist or is not published."
           actionLabel="Back to Colleges"
-          onAction={() => router.back()}
+          onAction={() => router.replace("/(public)/colleges")}
         />
-      </View>
+      </ScreenContainer>
     );
   }
 
+  const meta = COLLEGE_THEME_META[college.slug];
+  const heroBg = scheme === "dark" ? meta.heroDark : meta.heroLight;
   const courses = getPublicCourses(college.slug);
   const faculty = getPublicFaculty(college.slug);
   const facilities = getPublicFacilities(college.slug);
   const notices = getPublicNotices(college.slug);
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
-      contentContainerStyle={{
-        padding: theme.spacing.mobilePageMargin,
-        gap: theme.spacing.gutterLg,
-        paddingBottom: 36,
-      }}
-    >
-      <View style={{ gap: 10 }}>
-        <CollegeBadge slug={college.slug} />
-        <Text
-          style={{
-            color: theme.colors.onSurface,
-            fontSize: theme.typography.headlineMd.fontSize,
-            fontWeight: "700",
-          }}
-        >
-          {college.name}
-        </Text>
-        <Text
-          style={{
-            color: theme.colors.onSurfaceVariant,
-            fontSize: theme.typography.bodyMd.fontSize,
-            lineHeight: theme.typography.bodyMd.lineHeight,
-          }}
-        >
-          {college.overview ??
-            "Official institutional overview and affiliation records will appear here once verified and published."}
-        </Text>
-        <AppButton
-          label="Enquire About Admissions"
-          icon="how-to-reg"
-          onPress={() =>
-            router.push({
-              pathname: "/(public)/admissions",
-              params: { college: college.slug },
-            })
+    <ScreenContainer
+      gap={20}
+      hero={
+        <CurvedHero
+          title={college.name}
+          subtitle={
+            college.overview ??
+            "Information will be updated soon. Official overview and affiliation records will appear here once verified."
           }
-        />
-      </View>
+          accentColor={heroBg}
+          showBack
+          onBack={handleBack}
+          eyebrow={<CollegeBadge slug={college.slug} onHero />}
+          trailing={<SoftThemeToggle onHero />}
+        >
+          <View style={{ marginTop: 4 }}>
+            <AppButton
+              label="Enquire About Admissions"
+              icon="how-to-reg"
+              variant="heroLight"
+              onPress={() =>
+                router.push({
+                  pathname: "/admissions",
+                  params: { college: college.slug },
+                })
+              }
+            />
+          </View>
+        </CurvedHero>
+      }
+    >
+      <FadeInView style={{ gap: 20 }}>
+        {/* At-a-glance soft stats strip */}
+        <SoftSurface variant="pure" radius={22} style={{ padding: 14 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-around", gap: 8 }}>
+            {[
+              { label: "Courses", value: courses.length > 0 ? String(courses.length) : "TBA", icon: "menu-book" as IconName, tone: meta.tone },
+              { label: "Faculty", value: faculty.length > 0 ? String(faculty.length) : "TBA", icon: "people-outline" as IconName, tone: "blue" as SoftTone },
+              { label: "Notices", value: notices.length > 0 ? String(notices.length) : "TBA", icon: "notifications-none" as IconName, tone: "gold" as SoftTone },
+            ].map((stat) => (
+              <View key={stat.label} style={{ alignItems: "center", gap: 6, flex: 1 }}>
+                <SoftIconWell icon={stat.icon} tone={stat.tone} size={38} radius={13} />
+                <Text style={{ color: theme.colors.onSurface, fontSize: 15, ...font("displayBold") }}>
+                  {stat.value}
+                </Text>
+                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11.5, ...font("bodyMedium") }}>
+                  {stat.label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </SoftSurface>
 
-      <View style={{ gap: 10 }}>
-        <Text style={{ color: theme.colors.onSurface, fontSize: 18, fontWeight: "700" }}>
-          Courses Offered
-        </Text>
-        {courses.length === 0 ? (
-          <EmptyState
-            icon="menu-book"
-            title="No published courses yet"
-            description={`Official course titles, durations, intake capacities, and eligibility criteria for ${college.name} are awaiting publication.`}
-          />
-        ) : null}
-      </View>
+        <View style={{ gap: 10 }}>
+          <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
+            Courses Offered
+          </Text>
+          {courses.length === 0 ? (
+            <EmptyState
+              icon="menu-book"
+              tone={meta.tone}
+              title="Information will be updated soon."
+              description={`Official course titles, durations, intake capacities, and eligibility criteria for ${college.name} are awaiting publication.`}
+            />
+          ) : (
+            courses.map((course) => (
+              <Pressable
+                key={course.id}
+                onPress={() => router.push(`/course/${course.slug}`)}
+                accessibilityRole="button"
+                style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}
+              >
+                <AppCard
+                  tone="pure"
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                  }}
+                >
+                  <SoftIconWell icon="menu-book" tone={meta.tone} size={42} radius={14} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: theme.colors.onSurface, fontSize: 15, ...font("displayBold") }}>
+                      {course.title}
+                    </Text>
+                    <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyRegular") }}>
+                      {course.durationText ?? "Information will be updated soon."}
+                    </Text>
+                  </View>
+                  <MaterialIcons name="chevron-right" size={22} color={theme.colors.onSurfaceVariant} />
+                </AppCard>
+              </Pressable>
+            ))
+          )}
+        </View>
 
-      <View style={{ gap: 10 }}>
-        <Text style={{ color: theme.colors.onSurface, fontSize: 18, fontWeight: "700" }}>
-          Faculty Profiles
-        </Text>
-        {faculty.length === 0 ? (
-          <EmptyState
-            icon="people-outline"
-            title="Faculty directory pending"
-            description={`Approved faculty profiles for ${college.name} will appear here once verified.`}
-          />
-        ) : null}
-      </View>
+        <View style={{ gap: 10 }}>
+          <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
+            Faculty Directory
+          </Text>
+          {faculty.length === 0 ? (
+            <EmptyState
+              icon="people-outline"
+              tone="blue"
+              title="Information will be updated soon."
+              description={`Approved faculty profiles for ${college.name} will appear here once verified.`}
+            />
+          ) : null}
+        </View>
 
-      <View style={{ gap: 10 }}>
-        <Text style={{ color: theme.colors.onSurface, fontSize: 18, fontWeight: "700" }}>
-          Infrastructure & Facilities
-        </Text>
-        {facilities.length === 0 ? (
-          <EmptyState
-            icon="domain"
-            title="Facilities information pending"
-            description="Verified laboratory and facility details will be listed here once provided by the institution."
-          />
-        ) : null}
-      </View>
+        <View style={{ gap: 10 }}>
+          <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
+            Infrastructure & Facilities
+          </Text>
+          {facilities.length === 0 ? (
+            <EmptyState
+              icon="domain"
+              tone="teal"
+              title="Information will be updated soon."
+              description="Verified laboratory and facility details will be listed here once provided by the institution."
+            />
+          ) : null}
+        </View>
 
-      <View style={{ gap: 10 }}>
-        <Text style={{ color: theme.colors.onSurface, fontSize: 18, fontWeight: "700" }}>
-          Notices & Circulars
-        </Text>
-        {notices.length === 0 ? (
-          <EmptyState
-            icon="notifications-none"
-            title="No notices published yet"
-            description={`Official circulars and announcements for ${college.name} will appear here.`}
-          />
-        ) : null}
-      </View>
-    </ScrollView>
+        <View style={{ gap: 10 }}>
+          <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
+            Notices & Circulars
+          </Text>
+          {notices.length === 0 ? (
+            <EmptyState
+              icon="notifications-none"
+              tone="gold"
+              title="Information will be updated soon."
+              description={`Official circulars and announcements for ${college.name} will appear here.`}
+            />
+          ) : null}
+        </View>
+      </FadeInView>
+    </ScreenContainer>
   );
 }

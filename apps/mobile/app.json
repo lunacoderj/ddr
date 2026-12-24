@@ -4,7 +4,7 @@
     "slug": "ddr-group-of-institutions",
     "scheme": "ddr-campus",
     "version": "0.1.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#FEF7FF",
     "android": {
@@ -14,8 +14,13 @@
       },
       "predictiveBackGestureEnabled": true
     },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": false

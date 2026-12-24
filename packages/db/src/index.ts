@@ -1,9 +1,21 @@
-/**
- * Phase 0 database package placeholder.
- * Drizzle ORM schema, Supabase Free Postgres (pooled port 6543, prepare: false)
- * client, and migrations will be added in Phase 4.
- *
- * No fabricated institutional records or seed data exist here.
- */
-export const DB_SCHEMA_STATUS = "pending-phase-4" as const;
-export const RECOMMENDED_POOL_MODE = "transaction-prepare-false" as const;
+export const DB_SCHEMA_STATUS = "phase-5-ready" as const;
+
+export * from "./schema/index.ts";
+export { createDb, type DdrDatabase, type DdrDbHandle } from "./client.ts";
+export {
+  createDrizzlePublicRepository,
+  type CreateEnquiryContext,
+  type CreateEnquiryOutcome,
+  type PaginatedResult,
+  type PublicRepository,
+} from "./repositories/public-repository.ts";
+export {
+  createDrizzleAuthRepository,
+  type AuthRepository,
+  type RequestMeta,
+  type StoredOtpChallenge,
+} from "./repositories/auth-repository.ts";
+export {
+  createDrizzleRbacRepository,
+  type RbacRepository,
+} from "./repositories/rbac-repository.ts";
