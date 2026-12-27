@@ -106,7 +106,8 @@ export interface AuthRepository {
     fingerprintHash: string;
     deviceLabel?: string | null;
     platform?: string | null;
-  }): Promise<string>;
+    roles: UserRole[];
+  }): Promise<{ deviceRegistrationId: string; status: "active" | "pending_approval" | "revoked" }>;
   createSession(input: {
     userId: string;
     roleSnapshot: UserRole;
@@ -198,7 +199,19 @@ export interface AuthRepository {
     tokenHash: string,
     actor: AuthSessionUser,
     meta: RequestMeta,
-  ): Promise<{ ok: true; workstationId: string } | { ok: false; reason: "USER_NOT_FOUND" | "COLLEGE_NOT_FOUND" }>;
+  ): Promise<
+    | { ok: true; workstationId: string }
+    | {
+        ok: false;
+        reason:
+          | "FORBIDDEN"
+          | "USER_NOT_FOUND"
+          | "USER_INACTIVE"
+          | "NOT_AN_ACCOUNTANT"
+          | "COLLEGE_NOT_FOUND"
+          | "COLLEGE_NOT_ASSIGNED";
+      }
+  >;
   revokeAccountantWorkstation(
     accountantUserId: string,
     workstationId: string,
@@ -570,8 +583,11 @@ export function createDrizzleAuthRepository(rawDb: unknown): AuthRepository {
     },
 
     async upsertDeviceRegistration(input) {
+      const PRIVILEGED_ROLES: readonly UserRole[] = ["super_admin", "principal", "accountant"];
+      const isPrivileged = input.roles.some((r) => PRIVILEGED_ROLES.includes(r));
+
       const existing = await db
-        .select({ id: deviceRegistrations.id })
+        .select({ id: deviceRegistrations.id, status: deviceRegistrations.status })
         .from(deviceRegistrations)
         .where(
           and(
@@ -581,12 +597,18 @@ export function createDrizzleAuthRepository(rawDb: unknown): AuthRepository {
         )
         .limit(1);
       if (existing[0]) {
+        // Never silently promote pending_approval or revoked devices back to active.
         await db
           .update(deviceRegistrations)
           .set({ lastSeenAt: new Date() })
           .where(eq(deviceRegistrations.id, existing[0].id));
-        return existing[0].id;
+        return { deviceRegistrationId: existing[0].id, status: existing[0].status };
       }
+
+      // Role-aware device policy:
+      //   - Privileged roles (super_admin, principal, accountant) enter pending_approval.
+      //   - Students & faculty remain auto-active on OTP-verified first login.
+      const initialStatus = isPrivileged ? "pending_approval" : "active";
       const [inserted] = await db
         .insert(deviceRegistrations)
         .values({
@@ -594,11 +616,11 @@ export function createDrizzleAuthRepository(rawDb: unknown): AuthRepository {
           deviceFingerprintHash: input.fingerprintHash,
           deviceLabel: input.deviceLabel ?? null,
           platform: input.platform ?? null,
-          status: "active",
+          status: initialStatus,
           lastSeenAt: new Date(),
         })
-        .returning({ id: deviceRegistrations.id });
-      return inserted!.id;
+        .returning({ id: deviceRegistrations.id, status: deviceRegistrations.status });
+      return { deviceRegistrationId: inserted!.id, status: inserted!.status };
     },
 
     async createSession(input) {
@@ -1115,46 +1137,85 @@ export function createDrizzleAuthRepository(rawDb: unknown): AuthRepository {
     },
 
     async registerAccountantWorkstation(accountantUserId, input, fingerprintHash, tokenHash, actor, meta) {
-      const [college] = await db
-        .select({ id: colleges.id })
-        .from(colleges)
-        .where(eq(colleges.slug, input.collegeSlug))
-        .limit(1);
-      if (!college) return { ok: false, reason: "COLLEGE_NOT_FOUND" };
+      if (!actor.roles.includes("super_admin") && !actor.roles.includes("principal")) {
+        return { ok: false, reason: "FORBIDDEN" };
+      }
 
-      const [user] = await db
-        .select({ id: userProfiles.id })
-        .from(userProfiles)
-        .where(eq(userProfiles.id, accountantUserId))
-        .limit(1);
-      if (!user) return { ok: false, reason: "USER_NOT_FOUND" };
+      return db.transaction(async (tx) => {
+        const [college] = await tx
+          .select({ id: colleges.id })
+          .from(colleges)
+          .where(eq(colleges.slug, input.collegeSlug))
+          .limit(1);
+        if (!college) return { ok: false as const, reason: "COLLEGE_NOT_FOUND" as const };
 
-      const [ws] = await db
-        .insert(accountantWorkstations)
-        .values({
-          userId: accountantUserId,
+        const [user] = await tx
+          .select({ id: userProfiles.id, accountStatus: userProfiles.accountStatus })
+          .from(userProfiles)
+          .where(eq(userProfiles.id, accountantUserId))
+          .limit(1);
+        if (!user) return { ok: false as const, reason: "USER_NOT_FOUND" as const };
+        if (user.accountStatus !== "active") {
+          return { ok: false as const, reason: "USER_INACTIVE" as const };
+        }
+
+        const [accountantRole] = await tx
+          .select({ id: userRoleAssignments.id })
+          .from(userRoleAssignments)
+          .where(
+            and(
+              eq(userRoleAssignments.userId, accountantUserId),
+              eq(userRoleAssignments.role, "accountant"),
+              eq(userRoleAssignments.isActive, true),
+            ),
+          )
+          .limit(1);
+        if (!accountantRole) {
+          return { ok: false as const, reason: "NOT_AN_ACCOUNTANT" as const };
+        }
+
+        const [collegeAssignment] = await tx
+          .select({ id: userCollegeAssignments.id })
+          .from(userCollegeAssignments)
+          .where(
+            and(
+              eq(userCollegeAssignments.userId, accountantUserId),
+              eq(userCollegeAssignments.collegeId, college.id),
+              eq(userCollegeAssignments.isActive, true),
+            ),
+          )
+          .limit(1);
+        if (!collegeAssignment) {
+          return { ok: false as const, reason: "COLLEGE_NOT_ASSIGNED" as const };
+        }
+
+        const [ws] = await tx
+          .insert(accountantWorkstations)
+          .values({
+            userId: accountantUserId,
+            collegeId: college.id,
+            workstationFingerprintHash: fingerprintHash,
+            workstationTokenHash: tokenHash,
+            label: input.label,
+            status: "active",
+            approvedByUserId: actor.userId,
+          })
+          .returning({ id: accountantWorkstations.id });
+
+        await tx.insert(auditLogs).values({
+          requestId: meta.requestId,
+          actorUserId: actor.userId,
+          actorRole: actor.primaryRole,
           collegeId: college.id,
-          workstationFingerprintHash: fingerprintHash,
-          workstationTokenHash: tokenHash,
-          label: input.label,
-          status: "active",
-          approvedByUserId: actor.userId,
-        })
-        .returning({ id: accountantWorkstations.id });
+          action: "admin.accountant.workstation_registered",
+          entityType: "accountant_workstations",
+          entityId: ws!.id,
+          newState: { accountantUserId, label: input.label, collegeSlug: input.collegeSlug },
+          ipAddress: meta.ipAddress ?? null,
+        });
 
-      await db.insert(auditLogs).values({
-        requestId: meta.requestId,
-        actorUserId: actor.userId,
-        actorRole: actor.primaryRole,
-        collegeId: college.id,
-        action: "admin.accountant.workstation_registered",
-        entityType: "accountant_workstations",
-        entityId: ws!.id,
-        newState: { accountantUserId, label: input.label, collegeSlug: input.collegeSlug },
-        ipAddress: meta.ipAddress ?? null,
+        return { ok: true as const, workstationId: ws!.id };
       });
-
-      return { ok: true, workstationId: ws!.id };
     },
 
     async revokeAccountantWorkstation(accountantUserId, workstationId, reason, actor, meta) {

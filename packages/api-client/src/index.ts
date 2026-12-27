@@ -1,12 +1,66 @@
 import type {
+  AcademicCollegeRecord,
+  AcademicProgramRecord,
+  AcademicYearRecord,
   AccountRecoveryRequestInput,
+  AdminDashboardSummary,
   ApiErrorEnvelope,
   ApiSuccessEnvelope,
+  AssignCourseTeacherInput,
+  AssignStudentEnrollmentInput,
+  AttendancePolicyDetail,
+  AttendancePolicyOverview,
+  AttendancePolicyRecord,
   AuthSessionUser,
   AuthTokenResponse,
+  BulkImportCommitProgress,
+  BulkImportDashboard,
+  BulkImportEntity,
+  BulkImportJobStatus,
+  BulkImportJobSummary,
+  BulkImportRowRecord,
+  BulkImportRowStatus,
+  BulkImportValidationResult,
+  ClassRecord,
+  ClassTeacherAssignmentDetail,
+  CollegeAccountantSlot,
   CollegeSlug,
+  CommitImportChunkInput,
+  ConfigAuditHistoryItem,
+  CourseRecord,
+  CreateAcademicProgramInput,
+  CreateAcademicYearInput,
+  CreateAttendanceConfigPolicyInput,
+  CreateClassInput,
+  CreateCourseInput,
+  CreateDepartmentInput,
+  CreateFeeConfigPolicyInput,
+  CreateFeeConfigStructureInput,
+  CreateImportJobInput,
+  CreateSectionInput,
+  CreateSemesterInput,
+  CreateSubjectInput,
+  CreateSyllabusDocumentInput,
+  DepartmentRecord,
   FacultyAttendanceSummary,
+  FacultyClassTeacherAssignInput,
+  FacultyDetail,
+  FacultyListItem,
+  FacultySummary,
+  FeeComponentRecord,
+  FeeConfigComponentInput,
+  FeeConfigComponentUpdateInput,
+  FeeConfigurationOverview,
+  FeeInstallmentTemplateRecord,
+  FeeStructureDetail,
+  FeeStructureListItem,
+  FeeStructureStatus,
+  FinePenaltyPolicyRecord,
   HealthResponse,
+  LeadershipProvisionAccountantInput,
+  LeadershipProvisionPrincipalInput,
+  MobileChangeRequestInput,
+  PrincipalOverview,
   PublicCollege,
   PublicCourse,
   PublicEnquiryCreateInput,
@@ -15,9 +69,44 @@ import type {
   PublicFacultyMember,
   PublicNotice,
   RefreshSessionInput,
+  RegisterFacultyInput,
+  RegisterPendingWorkstationInput,
+  RegisterStudentInput,
+  ReplaceFeeInstallmentsInput,
   RequestOtpInput,
   RequestOtpResponse,
+  SectionRecord,
+  SemesterRecord,
   StudentAttendanceSummary,
+  StudentDetail,
+  StudentListItem,
+  StudentSummary,
+  SubjectRecord,
+  SyllabusDocumentRecord,
+  UpdateAcademicProgramInput,
+  UpdateAcademicYearInput,
+  UpdateAttendanceConfigPolicyInput,
+  UpdateAttendancePolicyStatusInput,
+  UpdateClassInput,
+  UpdateCollegeInput,
+  UpdateCourseInput,
+  UpdateDepartmentInput,
+  UpdateFacultyAffiliationInput,
+  UpdateFacultyProfileInput,
+  UpdateFacultyStatusInput,
+  UpdateFeeConfigPolicyInput,
+  UpdateFeeConfigStructureInput,
+  UpdateFeeStructureStatusInput,
+  UpdateImportMappingInput,
+  UpdateLeadershipProfileInput,
+  UpdateLeadershipStatusInput,
+  UpdateSectionInput,
+  UpdateSemesterInput,
+  UpdateStudentProfileInput,
+  UpdateStudentStatusInput,
+  UpdateSubjectInput,
+  UpdateSyllabusDocumentInput,
+  UploadImportChunkInput,
   V1HealthData,
   VerifyOtpInput,
 } from "@ddr/contracts";
@@ -201,6 +290,501 @@ export function createApiClient(options: ApiClientOptions) {
       request<ApiSuccessEnvelope<FacultyAttendanceSummary>>(
         `/api/v1/attendance/faculty/records${toQueryString(params)}`,
       ),
+
+    /** Phase 6 Stage 2 Super Admin dashboard summary */
+    getAdminDashboardSummary: () =>
+      request<ApiSuccessEnvelope<AdminDashboardSummary>>("/api/v1/admin/dashboard/summary"),
+
+    /** Phase 6 Stage 3 Super Admin Academic Management endpoints */
+    adminAcademicColleges: () =>
+      request<ApiSuccessEnvelope<AcademicCollegeRecord[]>>("/api/v1/admin/academic/colleges"),
+    adminUpdateCollege: (slug: CollegeSlug, input: UpdateCollegeInput) =>
+      request<ApiSuccessEnvelope<AcademicCollegeRecord>>(
+        `/api/v1/admin/academic/colleges/${encodeURIComponent(slug)}`,
+        { method: "PATCH", body: JSON.stringify(input) },
+      ),
+
+    adminListDepartments: (params?: Record<string, string | number | undefined>) =>
+      request<ApiSuccessEnvelope<DepartmentRecord[]>>(`/api/v1/admin/academic/departments${toQueryString(params)}`),
+    adminCreateDepartment: (input: CreateDepartmentInput) =>
+      request<ApiSuccessEnvelope<DepartmentRecord>>("/api/v1/admin/academic/departments", { method: "POST", body: JSON.stringify(input) }),
+    adminUpdateDepartment: (id: string, input: UpdateDepartmentInput) =>
+      request<ApiSuccessEnvelope<DepartmentRecord>>(`/api/v1/admin/academic/departments/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+    adminDeleteDepartment: (id: string) =>
+      request<ApiSuccessEnvelope<{ deleted: true; id: string }>>(`/api/v1/admin/academic/departments/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    adminListPrograms: (params?: Record<string, string | number | undefined>) =>
+      request<ApiSuccessEnvelope<AcademicProgramRecord[]>>(`/api/v1/admin/academic/programs${toQueryString(params)}`),
+    adminCreateProgram: (input: CreateAcademicProgramInput) =>
+      request<ApiSuccessEnvelope<AcademicProgramRecord>>("/api/v1/admin/academic/programs", { method: "POST", body: JSON.stringify(input) }),
+    adminUpdateProgram: (id: string, input: UpdateAcademicProgramInput) =>
+      request<ApiSuccessEnvelope<AcademicProgramRecord>>(`/api/v1/admin/academic/programs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+    adminDeleteProgram: (id: string) =>
+      request<ApiSuccessEnvelope<{ deleted: true; id: string }>>(`/api/v1/admin/academic/programs/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    adminListCourses: (params?: Record<string, string | number | undefined>) =>
+      request<ApiSuccessEnvelope<CourseRecord[]>>(`/api/v1/admin/academic/courses${toQueryString(params)}`),
+    adminCreateCourse: (input: CreateCourseInput) =>
+      request<ApiSuccessEnvelope<CourseRecord>>("/api/v1/admin/academic/courses", { method: "POST", body: JSON.stringify(input) }),
+    adminUpdateCourse: (id: string, input: UpdateCourseInput) =>
+      request<ApiSuccessEnvelope<CourseRecord>>(`/api/v1/admin/academic/courses/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+    adminDeleteCourse: (id: string) =>
+      request<ApiSuccessEnvelope<{ deleted: true; id: string }>>(`/api/v1/admin/academic/courses/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    adminListAcademicYears: (params?: Record<string, string | number | undefined>) =>
+      request<ApiSuccessEnvelope<AcademicYearRecord[]>>(`/api/v1/admin/academic/academic-years${toQueryString(params)}`),
+    adminCreateAcademicYear: (input: CreateAcademicYearInput) =>
+      request<ApiSuccessEnvelope<AcademicYearRecord>>("/api/v1/admin/academic/academic-years", { method: "POST", body: JSON.stringify(input) }),
+    adminUpdateAcademicYear: (id: string, input: UpdateAcademicYearInput) =>
+      request<ApiSuccessEnvelope<AcademicYearRecord>>(`/api/v1/admin/academic/academic-years/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+    adminSetCurrentAcademicYear: (id: string) =>
+      request<ApiSuccessEnvelope<AcademicYearRecord>>(`/api/v1/admin/academic/academic-years/${encodeURIComponent(id)}/set-current`, { method: "POST" }),
+    adminDeleteAcademicYear: (id: string) =>
+      request<ApiSuccessEnvelope<{ deleted: true; id: string }>>(`/api/v1/admin/academic/academic-years/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    adminListSemesters: (params?: Record<string, string | number | undefined>) =>
+      request<ApiSuccessEnvelope<SemesterRecord[]>>(`/api/v1/admin/academic/semesters${toQueryString(params)}`),
+    adminCreateSemester: (input: CreateSemesterInput) =>
+      request<ApiSuccessEnvelope<SemesterRecord>>("/api/v1/admin/academic/semesters", { method: "POST", body: JSON.stringify(input) }),
+    adminUpdateSemester: (id: string, input: UpdateSemesterInput) =>
+      request<ApiSuccessEnvelope<SemesterRecord>>(`/api/v1/admin/academic/semesters/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+    adminDeleteSemester: (id: string) =>
+      request<ApiSuccessEnvelope<{ deleted: true; id: string }>>(`/api/v1/admin/academic/semesters/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    adminListSubjects: (params?: Record<string, string | number | undefined>) =>
+      request<ApiSuccessEnvelope<SubjectRecord[]>>(`/api/v1/admin/academic/subjects${toQueryString(params)}`),
+    adminCreateSubject: (input: CreateSubjectInput) =>
+      request<ApiSuccessEnvelope<SubjectRecord>>("/api/v1/admin/academic/subjects", { method: "POST", body: JSON.stringify(input) }),
+    adminUpdateSubject: (id: string, input: UpdateSubjectInput) =>
+      request<ApiSuccessEnvelope<SubjectRecord>>(`/api/v1/admin/academic/subjects/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+    adminDeleteSubject: (id: string) =>
+      request<ApiSuccessEnvelope<{ deleted: true; id: string }>>(`/api/v1/admin/academic/subjects/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    adminListClasses: (params?: Record<string, string | number | undefined>) =>
+      request<ApiSuccessEnvelope<ClassRecord[]>>(`/api/v1/admin/academic/classes${toQueryString(params)}`),
+    adminCreateClass: (input: CreateClassInput) =>
+      request<ApiSuccessEnvelope<ClassRecord>>("/api/v1/admin/academic/classes", { method: "POST", body: JSON.stringify(input) }),
+    adminUpdateClass: (id: string, input: UpdateClassInput) =>
+      request<ApiSuccessEnvelope<ClassRecord>>(`/api/v1/admin/academic/classes/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+    adminDeleteClass: (id: string) =>
+      request<ApiSuccessEnvelope<{ deleted: true; id: string }>>(`/api/v1/admin/academic/classes/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    adminListSections: (params?: Record<string, string | number | undefined>) =>
+      request<ApiSuccessEnvelope<SectionRecord[]>>(`/api/v1/admin/academic/sections${toQueryString(params)}`),
+    adminCreateSection: (input: CreateSectionInput) =>
+      request<ApiSuccessEnvelope<SectionRecord>>("/api/v1/admin/academic/sections", { method: "POST", body: JSON.stringify(input) }),
+    adminUpdateSection: (id: string, input: UpdateSectionInput) =>
+      request<ApiSuccessEnvelope<SectionRecord>>(`/api/v1/admin/academic/sections/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+    adminDeleteSection: (id: string) =>
+      request<ApiSuccessEnvelope<{ deleted: true; id: string }>>(`/api/v1/admin/academic/sections/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    adminListSyllabusDocuments: (params?: Record<string, string | number | undefined>) =>
+      request<ApiSuccessEnvelope<SyllabusDocumentRecord[]>>(`/api/v1/admin/academic/syllabus-documents${toQueryString(params)}`),
+    adminCreateSyllabusDocument: (input: CreateSyllabusDocumentInput) =>
+      request<ApiSuccessEnvelope<SyllabusDocumentRecord>>("/api/v1/admin/academic/syllabus-documents", { method: "POST", body: JSON.stringify(input) }),
+    adminUpdateSyllabusDocument: (id: string, input: UpdateSyllabusDocumentInput) =>
+      request<ApiSuccessEnvelope<SyllabusDocumentRecord>>(`/api/v1/admin/academic/syllabus-documents/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+    adminDeleteSyllabusDocument: (id: string) =>
+      request<ApiSuccessEnvelope<{ deleted: true; id: string }>>(`/api/v1/admin/academic/syllabus-documents/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+    /** Phase 6 Stage 4 Super Admin Student Management endpoints */
+    adminStudentSummary: () =>
+      request<ApiSuccessEnvelope<StudentSummary>>("/api/v1/admin/students/summary"),
+    adminListStudents: (params?: Record<string, string | number | undefined>) =>
+      request<ApiSuccessEnvelope<StudentListItem[]>>(`/api/v1/admin/students${toQueryString(params)}`),
+    adminGetStudent: (id: string) =>
+      request<ApiSuccessEnvelope<StudentDetail>>(`/api/v1/admin/students/${encodeURIComponent(id)}`),
+    adminRegisterStudent: (input: RegisterStudentInput) =>
+      request<ApiSuccessEnvelope<StudentDetail>>("/api/v1/admin/students", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminUpdateStudentProfile: (id: string, input: UpdateStudentProfileInput) =>
+      request<ApiSuccessEnvelope<StudentDetail>>(`/api/v1/admin/students/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    adminAssignStudentEnrollment: (id: string, input: AssignStudentEnrollmentInput) =>
+      request<ApiSuccessEnvelope<StudentDetail>>(`/api/v1/admin/students/${encodeURIComponent(id)}/enrollments`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminUpdateStudentStatus: (id: string, input: UpdateStudentStatusInput) =>
+      request<ApiSuccessEnvelope<StudentDetail>>(`/api/v1/admin/students/${encodeURIComponent(id)}/status`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminCreateStudentMobileChangeRequest: (id: string, input: MobileChangeRequestInput) =>
+      request<ApiSuccessEnvelope<{ requestId: string; status: "requested" }>>(
+        `/api/v1/admin/students/${encodeURIComponent(id)}/mobile-change-requests`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminCompleteStudentMobileChangeRequest: (id: string, requestId: string) =>
+      request<ApiSuccessEnvelope<{ userId: string; revokedSessions: number }>>(
+        `/api/v1/admin/students/${encodeURIComponent(id)}/mobile-change-requests/${encodeURIComponent(requestId)}/complete`,
+        { method: "POST" },
+      ),
+
+    /** Phase 6 Stage 5 Super Admin Faculty Management endpoints */
+    adminFacultySummary: () =>
+      request<ApiSuccessEnvelope<FacultySummary>>("/api/v1/admin/faculty/summary"),
+    adminListFaculty: (params?: Record<string, string | number | undefined>) =>
+      request<ApiSuccessEnvelope<FacultyListItem[]>>(`/api/v1/admin/faculty${toQueryString(params)}`),
+    adminLookupActiveClassTeacher: (sectionId: string) =>
+      request<ApiSuccessEnvelope<ClassTeacherAssignmentDetail | null>>(
+        `/api/v1/admin/faculty/class-teacher-lookup${toQueryString({ sectionId })}`,
+      ),
+    adminGetFaculty: (id: string) =>
+      request<ApiSuccessEnvelope<FacultyDetail>>(`/api/v1/admin/faculty/${encodeURIComponent(id)}`),
+    adminRegisterFaculty: (input: RegisterFacultyInput) =>
+      request<ApiSuccessEnvelope<FacultyDetail>>("/api/v1/admin/faculty", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminUpdateFacultyProfile: (id: string, input: UpdateFacultyProfileInput) =>
+      request<ApiSuccessEnvelope<FacultyDetail>>(`/api/v1/admin/faculty/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    adminUpdateFacultyAffiliation: (id: string, input: UpdateFacultyAffiliationInput) =>
+      request<ApiSuccessEnvelope<FacultyDetail>>(`/api/v1/admin/faculty/${encodeURIComponent(id)}/affiliation`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    adminAssignCourseTeacher: (id: string, input: AssignCourseTeacherInput) =>
+      request<ApiSuccessEnvelope<FacultyDetail>>(`/api/v1/admin/faculty/${encodeURIComponent(id)}/course-assignments`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminDeactivateCourseAssignment: (id: string, assignmentId: string) =>
+      request<ApiSuccessEnvelope<FacultyDetail>>(
+        `/api/v1/admin/faculty/${encodeURIComponent(id)}/course-assignments/${encodeURIComponent(assignmentId)}/deactivate`,
+        { method: "POST" },
+      ),
+    adminAssignClassTeacher: (id: string, input: FacultyClassTeacherAssignInput) =>
+      request<ApiSuccessEnvelope<FacultyDetail>>(`/api/v1/admin/faculty/${encodeURIComponent(id)}/class-teacher-assignments`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminDeactivateClassTeacherAssignment: (id: string, assignmentId: string) =>
+      request<ApiSuccessEnvelope<FacultyDetail>>(
+        `/api/v1/admin/faculty/${encodeURIComponent(id)}/class-teacher-assignments/${encodeURIComponent(assignmentId)}/deactivate`,
+        { method: "POST" },
+      ),
+    adminUpdateFacultyStatus: (id: string, input: UpdateFacultyStatusInput) =>
+      request<ApiSuccessEnvelope<FacultyDetail>>(`/api/v1/admin/faculty/${encodeURIComponent(id)}/status`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminCreateFacultyMobileChangeRequest: (id: string, input: MobileChangeRequestInput) =>
+      request<ApiSuccessEnvelope<{ requestId: string; status: "requested" }>>(
+        `/api/v1/admin/faculty/${encodeURIComponent(id)}/mobile-change-requests`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminCompleteFacultyMobileChangeRequest: (id: string, requestId: string) =>
+      request<ApiSuccessEnvelope<{ userId: string; revokedSessions: number }>>(
+        `/api/v1/admin/faculty/${encodeURIComponent(id)}/mobile-change-requests/${encodeURIComponent(requestId)}/complete`,
+        { method: "POST" },
+      ),
+
+    /** Phase 6 Stage 6 Super Admin Principal & Accountant Management endpoints */
+    adminGetPrincipalOverview: () =>
+      request<ApiSuccessEnvelope<PrincipalOverview>>("/api/v1/admin/leadership/principal"),
+    adminProvisionPrincipal: (input: LeadershipProvisionPrincipalInput) =>
+      request<ApiSuccessEnvelope<PrincipalOverview>>("/api/v1/admin/leadership/principal/provision", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminUpdatePrincipalProfile: (userId: string, input: UpdateLeadershipProfileInput) =>
+      request<ApiSuccessEnvelope<PrincipalOverview>>(`/api/v1/admin/leadership/principal/${encodeURIComponent(userId)}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    adminUpdatePrincipalStatus: (userId: string, input: UpdateLeadershipStatusInput) =>
+      request<ApiSuccessEnvelope<PrincipalOverview>>(`/api/v1/admin/leadership/principal/${encodeURIComponent(userId)}/status`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminRevokePrincipalSessions: (userId: string, reason: string) =>
+      request<ApiSuccessEnvelope<{ revokedSessions: number }>>(`/api/v1/admin/leadership/principal/${encodeURIComponent(userId)}/sessions/revoke`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      }),
+    adminCreatePrincipalMobileChange: (userId: string, input: MobileChangeRequestInput) =>
+      request<ApiSuccessEnvelope<{ requestId: string; status: "requested" }>>(
+        `/api/v1/admin/leadership/principal/${encodeURIComponent(userId)}/mobile-change-requests`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminCompletePrincipalMobileChange: (userId: string, requestId: string) =>
+      request<ApiSuccessEnvelope<{ userId: string; revokedSessions: number }>>(
+        `/api/v1/admin/leadership/principal/${encodeURIComponent(userId)}/mobile-change-requests/${encodeURIComponent(requestId)}/complete`,
+        { method: "POST" },
+      ),
+
+    adminGetAccountantsOverview: () =>
+      request<ApiSuccessEnvelope<CollegeAccountantSlot[]>>("/api/v1/admin/leadership/accountants"),
+    adminProvisionAccountant: (input: LeadershipProvisionAccountantInput) =>
+      request<ApiSuccessEnvelope<CollegeAccountantSlot[]>>("/api/v1/admin/leadership/accountants/provision", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminUpdateAccountantProfile: (userId: string, input: UpdateLeadershipProfileInput) =>
+      request<ApiSuccessEnvelope<CollegeAccountantSlot[]>>(`/api/v1/admin/leadership/accountants/${encodeURIComponent(userId)}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    adminUpdateAccountantStatus: (userId: string, input: UpdateLeadershipStatusInput) =>
+      request<ApiSuccessEnvelope<CollegeAccountantSlot[]>>(`/api/v1/admin/leadership/accountants/${encodeURIComponent(userId)}/status`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminRevokeAccountantSessions: (userId: string, reason: string) =>
+      request<ApiSuccessEnvelope<{ revokedSessions: number }>>(`/api/v1/admin/leadership/accountants/${encodeURIComponent(userId)}/sessions/revoke`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      }),
+    adminCreateAccountantMobileChange: (userId: string, input: MobileChangeRequestInput) =>
+      request<ApiSuccessEnvelope<{ requestId: string; status: "requested" }>>(
+        `/api/v1/admin/leadership/accountants/${encodeURIComponent(userId)}/mobile-change-requests`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminCompleteAccountantMobileChange: (userId: string, requestId: string) =>
+      request<ApiSuccessEnvelope<{ userId: string; revokedSessions: number }>>(
+        `/api/v1/admin/leadership/accountants/${encodeURIComponent(userId)}/mobile-change-requests/${encodeURIComponent(requestId)}/complete`,
+        { method: "POST" },
+      ),
+    adminRegisterPendingWorkstation: (userId: string, input: RegisterPendingWorkstationInput) =>
+      request<ApiSuccessEnvelope<{ workstationId: string; status: "pending_approval" }>>(
+        `/api/v1/admin/leadership/accountants/${encodeURIComponent(userId)}/workstations`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminApproveWorkstation: (userId: string, workstationId: string) =>
+      request<ApiSuccessEnvelope<{ workstationId: string; status: "active"; workstationToken: string }>>(
+        `/api/v1/admin/leadership/accountants/${encodeURIComponent(userId)}/workstations/${encodeURIComponent(workstationId)}/approve`,
+        { method: "POST" },
+      ),
+    adminRevokeWorkstation: (userId: string, workstationId: string, reason: string) =>
+      request<ApiSuccessEnvelope<{ workstationId: string; revokedSessions: number }>>(
+        `/api/v1/admin/leadership/accountants/${encodeURIComponent(userId)}/workstations/${encodeURIComponent(workstationId)}/revoke`,
+        { method: "POST", body: JSON.stringify({ reason }) },
+      ),
+
+    // Phase 6 Stage 7 — Fee Configuration
+    adminGetFeeOverview: () =>
+      request<ApiSuccessEnvelope<FeeConfigurationOverview>>("/api/v1/admin/fees/configuration"),
+    adminListFeeStructures: (params?: {
+      search?: string;
+      collegeSlug?: CollegeSlug;
+      courseId?: string;
+      academicYearId?: string;
+      semesterId?: string;
+      status?: FeeStructureStatus;
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: FeeStructureListItem[]; total: number; page: number; limit: number }>>(
+        `/api/v1/admin/fees/structures${toQueryString(params)}`,
+      ),
+    adminGetFeeStructure: (id: string) =>
+      request<ApiSuccessEnvelope<FeeStructureDetail>>(
+        `/api/v1/admin/fees/structures/${encodeURIComponent(id)}`,
+      ),
+    adminCreateFeeStructure: (input: CreateFeeConfigStructureInput) =>
+      request<ApiSuccessEnvelope<FeeStructureDetail>>("/api/v1/admin/fees/structures", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminUpdateFeeStructure: (id: string, input: UpdateFeeConfigStructureInput) =>
+      request<ApiSuccessEnvelope<FeeStructureDetail>>(
+        `/api/v1/admin/fees/structures/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify(input) },
+      ),
+    adminUpdateFeeStructureStatus: (id: string, input: UpdateFeeStructureStatusInput) =>
+      request<ApiSuccessEnvelope<FeeStructureDetail>>(
+        `/api/v1/admin/fees/structures/${encodeURIComponent(id)}/status`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminAddFeeComponent: (feeStructureId: string, input: FeeConfigComponentInput) =>
+      request<ApiSuccessEnvelope<FeeComponentRecord>>(
+        `/api/v1/admin/fees/structures/${encodeURIComponent(feeStructureId)}/components`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminUpdateFeeComponent: (componentId: string, input: FeeConfigComponentUpdateInput) =>
+      request<ApiSuccessEnvelope<FeeComponentRecord>>(
+        `/api/v1/admin/fees/components/${encodeURIComponent(componentId)}`,
+        { method: "PATCH", body: JSON.stringify(input) },
+      ),
+    adminDeleteFeeComponent: (componentId: string) =>
+      request<ApiSuccessEnvelope<{ deleted: true; id: string; feeStructureId: string }>>(
+        `/api/v1/admin/fees/components/${encodeURIComponent(componentId)}`,
+        { method: "DELETE" },
+      ),
+    adminReplaceFeeInstallments: (input: ReplaceFeeInstallmentsInput) =>
+      request<
+        ApiSuccessEnvelope<{
+          feeStructureId: string;
+          totalAmount: string;
+          activeInstallmentsTotal: string;
+          installments: FeeInstallmentTemplateRecord[];
+        }>
+      >("/api/v1/admin/fees/installments", {
+        method: "PUT",
+        body: JSON.stringify(input),
+      }),
+    adminListFinePolicies: (params?: {
+      search?: string;
+      collegeSlug?: CollegeSlug;
+      academicYearId?: string;
+      isActive?: "true" | "false";
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: FinePenaltyPolicyRecord[]; total: number; page: number; limit: number }>>(
+        `/api/v1/admin/fees/policies${toQueryString(params)}`,
+      ),
+    adminCreateFinePolicy: (input: CreateFeeConfigPolicyInput) =>
+      request<ApiSuccessEnvelope<FinePenaltyPolicyRecord>>("/api/v1/admin/fees/policies", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminUpdateFinePolicy: (id: string, input: UpdateFeeConfigPolicyInput) =>
+      request<ApiSuccessEnvelope<FinePenaltyPolicyRecord>>(
+        `/api/v1/admin/fees/policies/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify(input) },
+      ),
+    adminUpdateFinePolicyStatus: (id: string, isActive: boolean, reason?: string) =>
+      request<ApiSuccessEnvelope<FinePenaltyPolicyRecord>>(
+        `/api/v1/admin/fees/policies/${encodeURIComponent(id)}/status`,
+        { method: "POST", body: JSON.stringify({ isActive, reason }) },
+      ),
+    adminListFeeConfigHistory: (params?: {
+      entityType?: string;
+      entityId?: string;
+      collegeSlug?: CollegeSlug;
+      action?: string;
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: ConfigAuditHistoryItem[]; total: number; page: number; limit: number }>>(
+        `/api/v1/admin/fees/history${toQueryString(params)}`,
+      ),
+
+    // Phase 6 Stage 7 — Attendance Policy Configuration
+    adminGetAttendancePolicyOverview: () =>
+      request<ApiSuccessEnvelope<AttendancePolicyOverview>>("/api/v1/admin/attendance/overview"),
+    adminListAttendancePolicies: (params?: {
+      collegeSlug?: CollegeSlug;
+      courseId?: string;
+      academicYearId?: string;
+      isActive?: "true" | "false";
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: AttendancePolicyRecord[]; total: number; page: number; limit: number }>>(
+        `/api/v1/admin/attendance/policies${toQueryString(params)}`,
+      ),
+    adminGetAttendancePolicy: (id: string) =>
+      request<ApiSuccessEnvelope<AttendancePolicyDetail>>(
+        `/api/v1/admin/attendance/policies/${encodeURIComponent(id)}`,
+      ),
+    adminCreateAttendancePolicy: (input: CreateAttendanceConfigPolicyInput) =>
+      request<ApiSuccessEnvelope<AttendancePolicyDetail>>("/api/v1/admin/attendance/policies", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminUpdateAttendancePolicy: (id: string, input: UpdateAttendanceConfigPolicyInput) =>
+      request<ApiSuccessEnvelope<AttendancePolicyDetail>>(
+        `/api/v1/admin/attendance/policies/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify(input) },
+      ),
+    adminUpdateAttendancePolicyStatus: (id: string, input: UpdateAttendancePolicyStatusInput) =>
+      request<ApiSuccessEnvelope<AttendancePolicyDetail>>(
+        `/api/v1/admin/attendance/policies/${encodeURIComponent(id)}/status`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminListAttendanceConfigHistory: (params?: {
+      entityType?: string;
+      entityId?: string;
+      collegeSlug?: CollegeSlug;
+      action?: string;
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: ConfigAuditHistoryItem[]; total: number; page: number; limit: number }>>(
+        `/api/v1/admin/attendance/history${toQueryString(params)}`,
+      ),
+
+    // Phase 6 Stage 8 — Bulk Import & Import History
+    adminGetImportDashboard: () =>
+      request<ApiSuccessEnvelope<BulkImportDashboard>>("/api/v1/admin/imports/dashboard"),
+    adminListImportJobs: (params?: {
+      entityType?: BulkImportEntity;
+      status?: BulkImportJobStatus;
+      collegeSlug?: CollegeSlug;
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: BulkImportJobSummary[]; total: number; page: number; limit: number }>>(
+        `/api/v1/admin/imports/jobs${toQueryString(params)}`,
+      ),
+    adminGetImportJob: (id: string) =>
+      request<ApiSuccessEnvelope<BulkImportJobSummary>>(
+        `/api/v1/admin/imports/jobs/${encodeURIComponent(id)}`,
+      ),
+    adminListImportRows: (
+      id: string,
+      params?: { status?: BulkImportRowStatus; page?: number; limit?: number },
+    ) =>
+      request<ApiSuccessEnvelope<{ items: BulkImportRowRecord[]; total: number; page: number; limit: number }>>(
+        `/api/v1/admin/imports/jobs/${encodeURIComponent(id)}/rows${toQueryString(params)}`,
+      ),
+    adminCreateImportJob: (input: CreateImportJobInput) =>
+      request<ApiSuccessEnvelope<BulkImportJobSummary>>("/api/v1/admin/imports/jobs", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    adminUploadImportChunk: (id: string, input: UploadImportChunkInput) =>
+      request<ApiSuccessEnvelope<{ jobId: string; inserted: number; totalRows: number }>>(
+        `/api/v1/admin/imports/jobs/${encodeURIComponent(id)}/chunks`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminSaveImportMapping: (id: string, input: UpdateImportMappingInput) =>
+      request<ApiSuccessEnvelope<BulkImportJobSummary>>(
+        `/api/v1/admin/imports/jobs/${encodeURIComponent(id)}/mapping`,
+        { method: "PUT", body: JSON.stringify(input) },
+      ),
+    adminValidateImportJob: (id: string) =>
+      request<ApiSuccessEnvelope<BulkImportValidationResult>>(
+        `/api/v1/admin/imports/jobs/${encodeURIComponent(id)}/validate`,
+        { method: "POST" },
+      ),
+    adminCommitImportChunk: (id: string, input?: Partial<CommitImportChunkInput>) =>
+      request<ApiSuccessEnvelope<BulkImportCommitProgress>>(
+        `/api/v1/admin/imports/jobs/${encodeURIComponent(id)}/commit`,
+        { method: "POST", body: JSON.stringify(input ?? {}) },
+      ),
+    adminRetryImportJob: (id: string) =>
+      request<ApiSuccessEnvelope<BulkImportJobSummary>>(
+        `/api/v1/admin/imports/jobs/${encodeURIComponent(id)}/retry`,
+        { method: "POST" },
+      ),
+    adminCancelImportJob: (id: string, reason?: string) =>
+      request<ApiSuccessEnvelope<BulkImportJobSummary>>(
+        `/api/v1/admin/imports/jobs/${encodeURIComponent(id)}/cancel`,
+        { method: "POST", body: JSON.stringify({ reason }) },
+      ),
+    adminDownloadImportErrorsCsv: async (id: string): Promise<string> => {
+      const token = await options.getAuthToken?.();
+      const headers = new Headers();
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+      const res = await fetch(`${options.baseUrl.replace(/\/+$/, "")}/api/v1/admin/imports/jobs/${encodeURIComponent(id)}/errors.csv`, {
+        headers,
+      });
+      if (!res.ok) {
+        throw new ApiClientError(`Unable to download error report (${res.status}).`, res.status, null);
+      }
+      return res.text();
+    },
 
     request,
   };

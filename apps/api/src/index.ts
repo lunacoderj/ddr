@@ -9,6 +9,15 @@ import { errorResponse, handleApiError } from "./middleware/error-handler.ts";
 import { loggerMiddleware } from "./middleware/logger.ts";
 import { requestIdMiddleware, type RequestVariables } from "./middleware/request-id.ts";
 import { createAuthRouter } from "./routes/auth.ts";
+import { createAdminAcademicRouter } from "./routes/admin-academics.ts";
+import {
+  createAdminAttendanceConfigRouter,
+  createAdminFeesConfigRouter,
+} from "./routes/admin-config.ts";
+import { createAdminFacultyRouter } from "./routes/admin-faculty.ts";
+import { createAdminImportsRouter } from "./routes/admin-imports.ts";
+import { createAdminLeadershipRouter } from "./routes/admin-leadership.ts";
+import { createAdminStudentsRouter } from "./routes/admin-students.ts";
 import { createProtectedRouters } from "./routes/protected.ts";
 import { createPublicRouter } from "./routes/public.ts";
 import {
@@ -112,6 +121,13 @@ export function createApp(options: CreateAppOptions = {}) {
   app.route("/api/v1/attendance", protectedRouters.attendance);
   app.route("/api/v1/fees", protectedRouters.fees);
   app.route("/api/v1/admin", protectedRouters.admin);
+  app.route("/api/v1/admin/academic", createAdminAcademicRouter(databaseService));
+  app.route("/api/v1/admin/students", createAdminStudentsRouter(databaseService));
+  app.route("/api/v1/admin/faculty", createAdminFacultyRouter(databaseService));
+  app.route("/api/v1/admin/leadership", createAdminLeadershipRouter(databaseService));
+  app.route("/api/v1/admin/fees", createAdminFeesConfigRouter(databaseService));
+  app.route("/api/v1/admin/attendance", createAdminAttendanceConfigRouter(databaseService));
+  app.route("/api/v1/admin/imports", createAdminImportsRouter(databaseService));
 
   app.notFound((c) => errorResponse(c, 404, "NOT_FOUND", "Route not found."));
   app.onError((err, c) => handleApiError(err, c));

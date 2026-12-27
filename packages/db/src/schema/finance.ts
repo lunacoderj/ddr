@@ -23,7 +23,7 @@ import {
   refundStatusEnum,
   workstationStatusEnum,
 } from "./enums.ts";
-import { academicYears, colleges, courses } from "./institution.ts";
+import { academicYears, colleges, courses, semesters } from "./institution.ts";
 
 /**
  * Financial foundation using exact PostgreSQL NUMERIC(14,2) — never floating-point.
@@ -37,13 +37,27 @@ export const finePenaltyPolicies = pgTable(
     collegeId: uuid("college_id")
       .notNull()
       .references(() => colleges.id, { onDelete: "restrict" }),
+    academicYearId: uuid("academic_year_id").references(() => academicYears.id, {
+      onDelete: "restrict",
+    }),
     name: varchar("name", { length: 140 }).notNull(),
+    description: text("description"),
+    fineType: varchar("fine_type", { length: 24 }).notNull().default("fixed"),
     flatAmount: numeric("flat_amount", { precision: 14, scale: 2 }).notNull().default("0.00"),
     dailyRateAmount: numeric("daily_rate_amount", { precision: 14, scale: 2 })
       .notNull()
       .default("0.00"),
+    percentageRate: numeric("percentage_rate", { precision: 5, scale: 2 })
+      .notNull()
+      .default("0.00"),
+    applicationFrequency: varchar("application_frequency", { length: 24 })
+      .notNull()
+      .default("one_time"),
     graceDays: integer("grace_days").notNull().default(0),
     maxPenaltyAmount: numeric("max_penalty_amount", { precision: 14, scale: 2 }),
+    effectiveDate: date("effective_date"),
+    defaultDueDate: date("default_due_date"),
+    isInstitutionConfirmed: boolean("is_institution_confirmed").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -55,6 +69,20 @@ export const finePenaltyPolicies = pgTable(
     check(
       "chk_fine_max_non_neg",
       sql`${table.maxPenaltyAmount} IS NULL OR ${table.maxPenaltyAmount} >= 0`,
+    ),
+    check("chk_fine_type", sql`${table.fineType} IN ('fixed', 'percentage')`),
+    check(
+      "chk_fine_percentage_bounds",
+      sql`${table.percentageRate} >= 0 AND ${table.percentageRate} <= 100`,
+    ),
+    check(
+      "chk_fine_application_frequency",
+      sql`${table.applicationFrequency} IN ('one_time', 'daily', 'weekly', 'monthly')`,
+    ),
+    index("idx_fine_policies_college_year").on(
+      table.collegeId,
+      table.academicYearId,
+      table.isActive,
     ),
   ],
 );
@@ -72,9 +100,15 @@ export const feeStructures = pgTable(
     academicYearId: uuid("academic_year_id")
       .notNull()
       .references(() => academicYears.id, { onDelete: "restrict" }),
+    semesterId: uuid("semester_id").references(() => semesters.id, {
+      onDelete: "restrict",
+    }),
     name: varchar("name", { length: 160 }).notNull(),
+    description: text("description"),
+    effectiveDate: date("effective_date"),
     totalAmount: numeric("total_amount", { precision: 14, scale: 2 }).notNull(),
     currency: varchar("currency", { length: 3 }).notNull().default("INR"),
+    status: varchar("status", { length: 24 }).notNull().default("active"),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -82,12 +116,18 @@ export const feeStructures = pgTable(
   (table) => [
     check("chk_fee_struct_total_non_neg", sql`${table.totalAmount} >= 0`),
     check("chk_fee_struct_currency_inr", sql`${table.currency} = 'INR'`),
+    check(
+      "chk_fee_struct_status",
+      sql`${table.status} IN ('draft', 'active', 'inactive', 'archived')`,
+    ),
     uniqueIndex("uq_fee_structures_scope_name").on(
       table.collegeId,
       table.courseId,
       table.academicYearId,
       table.name,
     ),
+    index("idx_fee_structures_college_status").on(table.collegeId, table.status),
+    index("idx_fee_structures_course_year").on(table.courseId, table.academicYearId),
   ],
 );
 
@@ -100,14 +140,67 @@ export const feeComponents = pgTable(
       .references(() => feeStructures.id, { onDelete: "restrict" }),
     code: varchar("code", { length: 40 }).notNull(),
     label: varchar("label", { length: 140 }).notNull(),
+    description: text("description"),
     amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
     isMandatory: boolean("is_mandatory").notNull().default(true),
+    isActive: boolean("is_active").notNull().default(true),
+    displayOrder: integer("display_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     check("chk_fee_component_amount_non_neg", sql`${table.amount} >= 0`),
+    check("chk_fee_component_display_order_non_neg", sql`${table.displayOrder} >= 0`),
     uniqueIndex("uq_fee_components_struct_code").on(table.feeStructureId, table.code),
+    uniqueIndex("uq_fee_components_struct_label").on(
+      table.feeStructureId,
+      sql`lower(${table.label})`,
+    ),
+    index("idx_fee_components_struct_order").on(
+      table.feeStructureId,
+      table.displayOrder,
+      table.code,
+    ),
+  ],
+);
+
+/**
+ * Reusable installment schedule templates linked to a fee structure (Phase 6 Stage 7).
+ * Distinct from per-student `fee_installments`, which require `assignment_id` NOT NULL.
+ */
+export const feeStructureInstallments = pgTable(
+  "fee_structure_installments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    feeStructureId: uuid("fee_structure_id")
+      .notNull()
+      .references(() => feeStructures.id, { onDelete: "restrict" }),
+    installmentNumber: integer("installment_number").notNull(),
+    name: varchar("name", { length: 120 }).notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    dueDate: date("due_date"),
+    sequenceOrder: integer("sequence_order").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("chk_fsi_installment_num_pos", sql`${table.installmentNumber} > 0`),
+    check("chk_fsi_sequence_order_pos", sql`${table.sequenceOrder} > 0`),
+    check("chk_fsi_amount_pos", sql`${table.amount} > 0`),
+    uniqueIndex("uq_fsi_struct_installment_num").on(
+      table.feeStructureId,
+      table.installmentNumber,
+    ),
+    uniqueIndex("uq_fsi_struct_sequence_order").on(
+      table.feeStructureId,
+      table.sequenceOrder,
+    ),
+    index("idx_fsi_struct_active").on(
+      table.feeStructureId,
+      table.isActive,
+      table.sequenceOrder,
+    ),
   ],
 );
 

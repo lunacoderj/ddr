@@ -130,3 +130,36 @@ export const mobileChangeStatusEnum = pgEnum("mobile_change_status", [
   "rejected",
   "completed",
 ]);
+
+export const bulkImportEntityEnum = pgEnum("bulk_import_entity", [
+  "students",
+  "faculty",
+  "departments",
+  "academic_programs",
+  "courses",
+  "subjects",
+  "classes",
+  "sections",
+  "fee_structures",
+]);
+
+export const bulkImportJobStatusEnum = pgEnum("bulk_import_job_status", [
+  "uploaded",
+  "mapped",
+  "validating",
+  "preview_ready",
+  "committing",
+  "completed",
+  "completed_with_errors",
+  "failed",
+  "cancelled",
+]);
+
+export const bulkImportRowStatusEnum = pgEnum("bulk_import_row_status", [
+  "pending",
+  "valid",
+  "invalid",
+  "duplicate",
+  "imported",
+  "failed",
+]);

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import {
+  AdminDashboardSummarySchema,
   CollegeSlugSchema,
   MobileChangeRequestSchema,
   ProvisionFacultySchema,
@@ -196,6 +197,18 @@ export function createProtectedRouters(databaseService: DatabaseService) {
           "Accountant access is restricted to assigned colleges.",
         );
       }
+      // Accountant workstation enforcement for sensitive college-wide financial records:
+      // Principal & Super Admin are never blocked by accountant workstation verification.
+      const isOversightRole =
+        user.roles.includes("super_admin") || user.roles.includes("principal");
+      if (!isOversightRole && user.roles.includes("accountant") && !user.workstationVerified) {
+        return errorResponse(
+          c,
+          403,
+          "FORBIDDEN",
+          "Accountant access to college financial records requires a verified institutional workstation.",
+        );
+      }
       const env = loadServerEnv(c.env ?? {});
       const data = await withRepos(databaseService, env, c.env ?? {}, ({ rbacRepo }) =>
         rbacRepo.getCollegeFeeOverview(slugParsed.data),
@@ -212,6 +225,19 @@ export function createProtectedRouters(databaseService: DatabaseService) {
   // ==========================================================================
   const admin = new Hono<{ Bindings: WorkerBindings; Variables: AuthVariables }>();
   admin.use("*", requireAuth);
+
+  // Dashboard Summary (Super Admin ONLY — live SQL aggregate counts, zero mock values)
+  admin.get("/dashboard/summary", requireRoles("super_admin"), async (c) => {
+    const env = loadServerEnv(c.env ?? {});
+    const summary = await withRepos(databaseService, env, c.env ?? {}, ({ adminRepo }) => {
+      if (!adminRepo) {
+        throw new Error("Admin repository is not configured.");
+      }
+      return adminRepo.getDashboardSummary();
+    });
+    const validated = AdminDashboardSummarySchema.parse(summary);
+    return okResponse(c, validated, 200);
+  });
 
   // Provision Student (Super Admin only)
   admin.post("/provisioning/students", requireRoles("super_admin"), async (c) => {
@@ -457,6 +483,28 @@ export function createProtectedRouters(databaseService: DatabaseService) {
         ),
       );
       if (!outcome.ok) {
+        if (outcome.reason === "FORBIDDEN") {
+          return errorResponse(c, 403, "FORBIDDEN", "Not authorized to register accountant workstations.");
+        }
+        if (outcome.reason === "USER_INACTIVE") {
+          return errorResponse(c, 409, "CONFLICT", "Target accountant account is not active.");
+        }
+        if (outcome.reason === "NOT_AN_ACCOUNTANT") {
+          return errorResponse(
+            c,
+            403,
+            "FORBIDDEN",
+            "Workstation tokens may only be issued to active users holding the accountant role.",
+          );
+        }
+        if (outcome.reason === "COLLEGE_NOT_ASSIGNED") {
+          return errorResponse(
+            c,
+            403,
+            "FORBIDDEN",
+            "Target accountant is not assigned to the specified college.",
+          );
+        }
         return errorResponse(c, 404, "NOT_FOUND", "Accountant user or college not found.");
       }
       return okResponse(

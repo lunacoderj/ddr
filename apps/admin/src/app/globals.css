@@ -1,0 +1,138 @@
+@import "tailwindcss";
+@import "@ddr/design-tokens/tailwind-theme.css";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--ddr-background);
+    color: var(--ddr-on-background);
+    font-family: var(--font-plus-jakarta-sans), var(--ddr-font-body);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--ddr-background);
+    color: var(--ddr-on-background);
+    transition:
+      background-color var(--ddr-motion-state-duration) var(--ddr-motion-state-easing),
+      color var(--ddr-motion-state-duration) var(--ddr-motion-state-easing);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-instrument-sans), var(--ddr-font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-spline-sans-mono), var(--ddr-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Soft UI / Neumorphic surface accents aligned strictly to DDR design tokens */
+.soft-card {
+  background-color: var(--ddr-surface-container-lowest);
+  border: 1px solid color-mix(in srgb, var(--ddr-outline-variant) 75%, transparent);
+  box-shadow:
+    0 2px 6px color-mix(in srgb, var(--ddr-primary) 5%, transparent),
+    0 12px 28px -12px color-mix(in srgb, var(--ddr-primary) 10%, transparent);
+}
+
+:root[data-theme="dark"] .soft-card {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 14px 30px -12px rgba(0, 0, 0, 0.55);
+}
+
+.soft-inset {
+  background-color: var(--ddr-surface-container-low);
+  border: 1px solid color-mix(in srgb, var(--ddr-outline-variant) 65%, transparent);
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--ddr-primary) 7%, transparent);
+}
+
+:root[data-theme="dark"] .soft-inset {
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* Tactile Soft Clay buttons matching apps/web & apps/mobile */
+.soft-btn-primary {
+  background-color: var(--ddr-primary);
+  color: var(--ddr-on-primary);
+  border: 1px solid;
+  border-top-color: rgba(255, 255, 255, 0.34);
+  border-left-color: rgba(255, 255, 255, 0.24);
+  border-right-color: rgba(0, 0, 0, 0.16);
+  border-bottom-color: rgba(0, 0, 0, 0.24);
+  box-shadow:
+    0 6px 16px -4px color-mix(in srgb, var(--ddr-primary) 42%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.16);
+  transition: transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+.soft-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 10px 22px -6px color-mix(in srgb, var(--ddr-primary) 50%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.16);
+}
+
+.soft-btn-primary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+  box-shadow:
+    0 2px 6px -2px color-mix(in srgb, var(--ddr-primary) 35%, transparent),
+    inset 0 2px 5px rgba(0, 0, 0, 0.22);
+}
+
+.soft-btn-secondary {
+  background-color: var(--ddr-surface-container-lowest);
+  color: var(--ddr-on-surface);
+  border: 1px solid;
+  border-top-color: rgba(255, 255, 255, 0.9);
+  border-left-color: rgba(255, 255, 255, 0.8);
+  border-right-color: color-mix(in srgb, var(--ddr-outline-variant) 85%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--ddr-outline-variant) 95%, transparent);
+  box-shadow:
+    -2px -2px 6px rgba(255, 255, 255, 0.8),
+    0 4px 12px -4px color-mix(in srgb, var(--ddr-primary) 12%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.soft-btn-secondary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background-color: var(--ddr-surface-container-low);
+}
+
+.soft-btn-secondary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: inset 1px 2px 4px color-mix(in srgb, var(--ddr-primary) 10%, transparent);
+}
+
+:root[data-theme="dark"] .soft-btn-secondary {
+  background-color: color-mix(in srgb, var(--ddr-surface-container-high) 85%, var(--ddr-primary) 8%);
+  border-top-color: rgba(255, 255, 255, 0.14);
+  border-left-color: rgba(255, 255, 255, 0.1);
+  border-right-color: rgba(0, 0, 0, 0.4);
+  border-bottom-color: rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 4px 12px -4px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}

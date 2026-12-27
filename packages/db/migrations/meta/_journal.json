@@ -29,6 +29,20 @@
       "when": 1798086500000,
       "tag": "0003_phase5_auth_sessions_and_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798350000000,
+      "tag": "0004_phase6_imports_and_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798360000000,
+      "tag": "0005_phase6_fee_attendance_config",
+      "breakpoints": true
     }
   ]
 }

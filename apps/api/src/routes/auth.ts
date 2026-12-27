@@ -318,12 +318,14 @@ export function createAuthRouter(options: AuthRouterOptions) {
       let deviceRegistrationId: string | null = null;
       if (parsed.data.deviceFingerprint) {
         const fpHash = await sha256Hex(parsed.data.deviceFingerprint);
-        deviceRegistrationId = await authRepo.upsertDeviceRegistration({
+        const deviceReg = await authRepo.upsertDeviceRegistration({
           userId: user.userId,
           fingerprintHash: fpHash,
           deviceLabel: parsed.data.deviceLabel ?? null,
           platform: parsed.data.platform ?? null,
+          roles: user.roles,
         });
+        deviceRegistrationId = deviceReg.deviceRegistrationId;
       }
 
       const accessToken = randomOpaqueToken(32);
