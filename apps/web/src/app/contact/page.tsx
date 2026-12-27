@@ -1,5 +1,6 @@
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import type { Metadata } from "next";
+import { ElevatedCard, SoftIconWell } from "@/components/SoftUi";
 import { EmptyState, PageHeader } from "@/components/StatusState";
 import { INSTITUTIONAL_PROFILE } from "@/lib/public-data";
 
@@ -16,13 +17,40 @@ export default function ContactPage() {
     contact.emails.length > 0 ||
     Boolean(contact.officeHours);
 
+  const items = [
+    {
+      title: "Campus Address",
+      value: contact.addressLines.length > 0 ? contact.addressLines.join(", ") : "Pending official address",
+      Icon: MapPin,
+      tone: "purple" as const,
+    },
+    {
+      title: "Phone",
+      value: contact.phoneNumbers.length > 0 ? contact.phoneNumbers.join(", ") : "Pending official number",
+      Icon: Phone,
+      tone: "teal" as const,
+    },
+    {
+      title: "Email",
+      value: contact.emails.length > 0 ? contact.emails.join(", ") : "Pending official email",
+      Icon: Mail,
+      tone: "blue" as const,
+    },
+    {
+      title: "Office Hours",
+      value: contact.officeHours ?? "Pending official timings",
+      Icon: Clock,
+      tone: "amber" as const,
+    },
+  ];
+
   return (
     <div>
       <PageHeader
         title="Contact & Location"
         description="Official addresses, phone numbers, email addresses, and visiting hours for DDR Group of Institutions."
       />
-      <div className="mx-auto max-w-[1280px] space-y-8 px-4 py-12 sm:px-6">
+      <div className="mx-auto max-w-[1280px] space-y-8 px-4 py-12 sm:px-6 lg:py-16">
         {!hasAny ? (
           <EmptyState
             title="Contact details awaiting official verification"
@@ -33,45 +61,20 @@ export default function ContactPage() {
         ) : null}
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-6">
-            <MapPin className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h2 className="mt-3 text-base font-semibold text-on-surface">Campus Address</h2>
-            <p className="mt-2 text-sm text-on-surface-variant">
-              {contact.addressLines.length > 0
-                ? contact.addressLines.join(", ")
-                : "Pending official address"}
-            </p>
-          </div>
-          <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-6">
-            <Phone className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h2 className="mt-3 text-base font-semibold text-on-surface">Phone</h2>
-            <p className="mt-2 text-sm text-on-surface-variant">
-              {contact.phoneNumbers.length > 0
-                ? contact.phoneNumbers.join(", ")
-                : "Pending official number"}
-            </p>
-          </div>
-          <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-6">
-            <Mail className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h2 className="mt-3 text-base font-semibold text-on-surface">Email</h2>
-            <p className="mt-2 text-sm text-on-surface-variant">
-              {contact.emails.length > 0
-                ? contact.emails.join(", ")
-                : "Pending official email"}
-            </p>
-          </div>
-          <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-6">
-            <Clock className="h-5 w-5 text-primary" aria-hidden="true" />
-            <h2 className="mt-3 text-base font-semibold text-on-surface">Office Hours</h2>
-            <p className="mt-2 text-sm text-on-surface-variant">
-              {contact.officeHours ?? "Pending official timings"}
-            </p>
-          </div>
+          {items.map(({ title, value, Icon, tone }) => (
+            <ElevatedCard key={title} accentTone={tone} interactive>
+              <SoftIconWell tone={tone}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </SoftIconWell>
+              <h2 className="mt-4 text-base font-bold text-on-surface">{title}</h2>
+              <p className="mt-1.5 text-sm leading-6 text-on-surface-variant">{value}</p>
+            </ElevatedCard>
+          ))}
         </div>
 
-        <section className="rounded-lg border border-dashed border-outline bg-surface-container-low p-8 text-center">
-          <h2 className="text-base font-semibold text-on-surface">Campus Map</h2>
-          <p className="mt-1 text-sm text-on-surface-variant">
+        <section className="soft-inset rounded-[24px] p-10 text-center">
+          <h2 className="text-lg font-bold text-on-surface">Campus Map</h2>
+          <p className="mx-auto mt-1.5 max-w-lg text-sm leading-6 text-on-surface-variant">
             An interactive map or directions link will be embedded once verified campus
             coordinates are supplied.
           </p>

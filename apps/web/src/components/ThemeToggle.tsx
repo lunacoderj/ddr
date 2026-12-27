@@ -36,7 +36,7 @@ export function ThemeToggle() {
       type="button"
       onClick={handleToggle}
       aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-      className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface transition-colors duration-120 hover:bg-surface-container-low focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="soft-btn-secondary inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       {mounted && theme === "dark" ? (
         <Sun className="h-5 w-5" aria-hidden="true" />

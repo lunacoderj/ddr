@@ -5,6 +5,14 @@ import { Lock, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import {
+  ElevatedCard,
+  SoftButton,
+  SoftCard,
+  SoftIconWell,
+  SoftInput,
+  softButtonClasses,
+} from "@/components/SoftUi";
 import { useAuth } from "@/lib/auth-context";
 
 const ROLE_LIST: Array<{ role: UserRole; hint: string }> = [
@@ -88,41 +96,38 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[960px] px-4 py-12 sm:px-6">
+    <div className="mx-auto max-w-[1040px] px-4 py-12 sm:px-6 lg:py-16">
       <div className="mb-8 max-w-2xl">
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-accent-container px-3 py-1 text-xs font-semibold text-on-accent-container">
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-accent-container px-3.5 py-1.5 text-xs font-semibold text-on-accent-container shadow-sm">
           <Lock className="h-3.5 w-3.5" aria-hidden="true" />
           Centralized Institutional Login
         </div>
-        <h1 className="font-display text-3xl font-bold text-on-surface sm:text-4xl">
+        <h1 className="text-3xl font-bold tracking-tight text-on-surface sm:text-4xl">
           Login to Your Account
         </h1>
-        <p className="mt-2 text-sm text-on-surface-variant">
+        <p className="mt-2 text-sm leading-6 text-on-surface-variant">
           Authorized Student, Faculty, Principal, Accountant, and Super Admin accounts sign in
           using phone OTP verification. Public campus pages remain accessible without login.
         </p>
       </div>
 
-      <div className="grid gap-8 md:grid-cols-[1.2fr_1fr]">
-        <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-6">
+      <div className="grid items-start gap-8 md:grid-cols-[1.2fr_1fr]">
+        <ElevatedCard accentTone="purple" className="p-6 sm:p-8">
           {!isConfigured ? (
-            <div className="rounded-lg border border-outline-variant bg-surface-container-low p-4 text-sm text-on-surface">
-              <p className="font-semibold">Backend authentication not connected</p>
-              <p className="mt-1 text-on-surface-variant">
-                Set <code className="rounded bg-surface-container px-1">NEXT_PUBLIC_API_BASE_URL</code>{" "}
+            <div className="soft-inset rounded-2xl p-5 text-sm text-on-surface">
+              <p className="font-bold">Backend authentication not connected</p>
+              <p className="mt-1.5 leading-6 text-on-surface-variant">
+                Set <code className="rounded bg-surface-container px-1.5 py-0.5 text-xs font-semibold">NEXT_PUBLIC_API_BASE_URL</code>{" "}
                 to connect this login screen to the Phase 5 Hono API. No mock login or fake OTP is
                 simulated in the browser.
               </p>
-              <Link
-                href="/"
-                className="mt-4 inline-flex min-h-[44px] items-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary"
-              >
+              <Link href="/" className={`${softButtonClasses("primary", "md")} mt-4`}>
                 Explore as Public
               </Link>
             </div>
           ) : (
             <>
-              <div className="mb-5 flex gap-2">
+              <div className="soft-inset mb-6 grid grid-cols-2 gap-1.5 rounded-2xl p-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -131,10 +136,8 @@ export default function LoginPage() {
                     setError(null);
                     setNotice(null);
                   }}
-                  className={`min-h-[44px] flex-1 rounded-md px-3 text-sm font-semibold transition-colors ${
-                    loginType === "student"
-                      ? "bg-primary text-on-primary"
-                      : "border border-outline-variant bg-surface-container-low text-on-surface"
+                  className={`min-h-[44px] rounded-xl px-3 text-sm font-semibold transition-all ${
+                    loginType === "student" ? "soft-btn-primary" : "text-on-surface-variant hover:text-on-surface"
                   }`}
                 >
                   Student
@@ -147,10 +150,8 @@ export default function LoginPage() {
                     setError(null);
                     setNotice(null);
                   }}
-                  className={`min-h-[44px] flex-1 rounded-md px-3 text-sm font-semibold transition-colors ${
-                    loginType === "staff"
-                      ? "bg-primary text-on-primary"
-                      : "border border-outline-variant bg-surface-container-low text-on-surface"
+                  className={`min-h-[44px] rounded-xl px-3 text-sm font-semibold transition-all ${
+                    loginType === "staff" ? "soft-btn-primary" : "text-on-surface-variant hover:text-on-surface"
                   }`}
                 >
                   Faculty / Staff
@@ -158,13 +159,13 @@ export default function LoginPage() {
               </div>
 
               {error ? (
-                <div role="alert" className="mb-4 rounded-md border border-error bg-error-container px-3 py-2.5 text-sm text-on-error-container">
+                <div role="alert" className="mb-4 rounded-2xl border border-error/40 bg-error-container px-4 py-3 text-sm text-on-error-container">
                   {error}
                 </div>
               ) : null}
 
               {notice ? (
-                <div className="mb-4 rounded-md border border-outline-variant bg-accent-container px-3 py-2.5 text-sm text-on-accent-container">
+                <div className="mb-4 rounded-2xl border border-outline-variant bg-accent-container px-4 py-3 text-sm text-on-accent-container">
                   {notice}
                   {devPreviewCode ? (
                     <p className="mt-1 font-mono text-xs font-bold">
@@ -178,10 +179,10 @@ export default function LoginPage() {
                 <form onSubmit={handleRequestOtp} className="space-y-4">
                   {loginType === "student" ? (
                     <div>
-                      <label htmlFor="identifier" className="mb-1 block text-sm font-semibold text-on-surface">
+                      <label htmlFor="identifier" className="mb-1.5 block text-sm font-semibold text-on-surface">
                         Admission Number or Roll Number
                       </label>
-                      <input
+                      <SoftInput
                         id="identifier"
                         name="identifier"
                         type="text"
@@ -189,16 +190,15 @@ export default function LoginPage() {
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
                         placeholder="e.g., DDR-ADM-XXXX"
-                        className="min-h-[44px] w-full rounded-md border border-outline-variant bg-surface-container-lowest px-3 text-sm text-on-surface"
                       />
                     </div>
                   ) : null}
 
                   <div>
-                    <label htmlFor="phone" className="mb-1 block text-sm font-semibold text-on-surface">
+                    <label htmlFor="phone" className="mb-1.5 block text-sm font-semibold text-on-surface">
                       Registered Mobile Number
                     </label>
-                    <input
+                    <SoftInput
                       id="phone"
                       name="phone"
                       type="tel"
@@ -206,25 +206,20 @@ export default function LoginPage() {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="10-digit Indian mobile number"
-                      className="min-h-[44px] w-full rounded-md border border-outline-variant bg-surface-container-lowest px-3 text-sm text-on-surface"
                     />
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="min-h-[44px] w-full rounded-md bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-60"
-                  >
+                  <SoftButton type="submit" size="lg" disabled={submitting} className="w-full">
                     {submitting ? "Sending verification code..." : "Send OTP"}
-                  </button>
+                  </SoftButton>
                 </form>
               ) : (
                 <form onSubmit={handleVerifyOtp} className="space-y-4">
                   <div>
-                    <label htmlFor="otp-code" className="mb-1 block text-sm font-semibold text-on-surface">
+                    <label htmlFor="otp-code" className="mb-1.5 block text-sm font-semibold text-on-surface">
                       6-Digit Verification Code
                     </label>
-                    <input
+                    <SoftInput
                       id="otp-code"
                       name="code"
                       type="text"
@@ -234,33 +229,28 @@ export default function LoginPage() {
                       value={code}
                       onChange={(e) => setCode(e.target.value)}
                       placeholder="000000"
-                      className="min-h-[44px] w-full rounded-md border border-outline-variant bg-surface-container-lowest px-3 font-mono text-base tracking-widest text-on-surface"
+                      className="font-mono text-base tracking-widest"
                     />
                   </div>
 
                   {loginType === "staff" ? (
                     <div>
-                      <label htmlFor="workstation-token" className="mb-1 block text-sm font-semibold text-on-surface">
+                      <label htmlFor="workstation-token" className="mb-1.5 block text-sm font-semibold text-on-surface">
                         Workstation Credential (Accountant only, optional)
                       </label>
-                      <input
+                      <SoftInput
                         id="workstation-token"
                         type="password"
                         value={workstationToken}
                         onChange={(e) => setWorkstationToken(e.target.value)}
                         placeholder="Server-issued workstation token"
-                        className="min-h-[44px] w-full rounded-md border border-outline-variant bg-surface-container-lowest px-3 text-sm text-on-surface"
                       />
                     </div>
                   ) : null}
 
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="min-h-[44px] w-full rounded-md bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-60"
-                  >
+                  <SoftButton type="submit" size="lg" disabled={submitting} className="w-full">
                     {submitting ? "Verifying..." : "Verify & Continue"}
-                  </button>
+                  </SoftButton>
 
                   <div className="flex items-center justify-between text-xs text-on-surface-variant">
                     <button
@@ -270,7 +260,7 @@ export default function LoginPage() {
                         setCode("");
                         setError(null);
                       }}
-                      className="min-h-[44px] underline"
+                      className="min-h-[44px] font-semibold text-primary underline"
                     >
                       Change number
                     </button>
@@ -282,26 +272,28 @@ export default function LoginPage() {
               )}
             </>
           )}
-        </section>
+        </ElevatedCard>
 
-        <aside className="rounded-xl border border-outline-variant bg-surface-container-low p-6">
-          <div className="mb-3 flex items-center gap-2 text-sm font-bold text-on-surface">
-            <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
-            Approved Five-Role Architecture
+        <SoftCard className="h-fit">
+          <div className="mb-4 flex items-center gap-3">
+            <SoftIconWell tone="violet" size="sm">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            </SoftIconWell>
+            <h2 className="text-sm font-bold text-on-surface">Approved Five-Role Architecture</h2>
           </div>
-          <ul className="space-y-3">
+          <ul className="space-y-2.5">
             {ROLE_LIST.map((item) => (
-              <li key={item.role} className="rounded-lg border border-outline-variant bg-surface-container-lowest p-3">
-                <p className="text-sm font-semibold text-on-surface">{ROLE_LABELS[item.role]}</p>
-                <p className="text-xs text-on-surface-variant">{item.hint}</p>
+              <li key={item.role} className="soft-inset rounded-2xl p-3.5">
+                <p className="text-sm font-bold text-on-surface">{ROLE_LABELS[item.role]}</p>
+                <p className="mt-0.5 text-xs text-on-surface-variant">{item.hint}</p>
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-xs text-on-surface-variant">
+          <p className="mt-4 text-xs leading-5 text-on-surface-variant">
             Accounts are provisioned by authorized administrators only. There is no public
             self-registration or role selection.
           </p>
-        </aside>
+        </SoftCard>
       </div>
     </div>
   );

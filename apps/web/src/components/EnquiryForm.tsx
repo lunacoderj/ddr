@@ -3,6 +3,7 @@
 import { COLLEGE_LABELS, COLLEGE_SLUGS, type CollegeSlug } from "@ddr/contracts";
 import { AlertCircle, CheckCircle2, Info, Loader2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { SoftButton, SoftInput, SoftSelect, SoftTextarea } from "./SoftUi";
 
 interface ApiResult {
   status?: string;
@@ -106,21 +107,21 @@ export function EnquiryForm({ defaultCollege }: { defaultCollege?: CollegeSlug }
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="space-y-5 rounded-lg border border-outline-variant bg-surface-container-lowest p-6 shadow-card sm:p-8"
+      className="soft-elevated space-y-5 rounded-[26px] p-6 sm:p-8"
     >
-      <div className="flex items-start gap-2.5 rounded-md border border-outline-variant bg-info-container px-4 py-3 text-xs text-on-info-container">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <div className="soft-inset flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs leading-5 text-on-info-container">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
         <p>
           <strong>Development Mode Notice:</strong> This form validates input and returns a
           dev-only reference ID. It does <strong>not</strong> send SMS/email or store records in
-          a production database until Phase 4 backend integration is completed.
+          a production database until backend integration is connected.
         </p>
       </div>
 
       {success ? (
         <div
           role="status"
-          className="flex items-start gap-3 rounded-md border border-outline-variant bg-success-container p-4 text-sm text-on-success-container"
+          className="flex items-start gap-3 rounded-2xl border border-success/40 bg-success-container p-4 text-sm text-on-success-container"
         >
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <div>
@@ -141,7 +142,7 @@ export function EnquiryForm({ defaultCollege }: { defaultCollege?: CollegeSlug }
       {serverError ? (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-md border border-outline-variant bg-error-container p-4 text-sm text-on-error-container"
+          className="flex items-start gap-3 rounded-2xl border border-error/40 bg-error-container p-4 text-sm text-on-error-container"
         >
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <p>{serverError}</p>
@@ -150,22 +151,17 @@ export function EnquiryForm({ defaultCollege }: { defaultCollege?: CollegeSlug }
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label
-            htmlFor="enquiry-fullName"
-            className="mb-1.5 block text-xs font-semibold text-on-surface-variant"
-          >
+          <label htmlFor="enquiry-fullName" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
             Full name <span className="text-error">*</span>
           </label>
-          <input
+          <SoftInput
             id="enquiry-fullName"
             name="fullName"
             type="text"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             aria-invalid={Boolean(fieldErrors.fullName)}
-            className={`min-h-[48px] w-full rounded-md border bg-surface-container-lowest px-4 text-base text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-              fieldErrors.fullName ? "border-error" : "border-outline-variant"
-            }`}
+            className={fieldErrors.fullName ? "!border-error" : ""}
             placeholder="Enter your full name"
           />
           {fieldErrors.fullName ? (
@@ -174,22 +170,17 @@ export function EnquiryForm({ defaultCollege }: { defaultCollege?: CollegeSlug }
         </div>
 
         <div>
-          <label
-            htmlFor="enquiry-phone"
-            className="mb-1.5 block text-xs font-semibold text-on-surface-variant"
-          >
+          <label htmlFor="enquiry-phone" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
             Phone number <span className="text-error">*</span>
           </label>
-          <input
+          <SoftInput
             id="enquiry-phone"
             name="phone"
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             aria-invalid={Boolean(fieldErrors.phone)}
-            className={`min-h-[48px] w-full rounded-md border bg-surface-container-lowest px-4 text-base text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-              fieldErrors.phone ? "border-error" : "border-outline-variant"
-            }`}
+            className={fieldErrors.phone ? "!border-error" : ""}
             placeholder="+91 98XXXXXXXX"
           />
           {fieldErrors.phone ? (
@@ -200,22 +191,17 @@ export function EnquiryForm({ defaultCollege }: { defaultCollege?: CollegeSlug }
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label
-            htmlFor="enquiry-email"
-            className="mb-1.5 block text-xs font-semibold text-on-surface-variant"
-          >
+          <label htmlFor="enquiry-email" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
             Email address (optional)
           </label>
-          <input
+          <SoftInput
             id="enquiry-email"
             name="email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             aria-invalid={Boolean(fieldErrors.email)}
-            className={`min-h-[48px] w-full rounded-md border bg-surface-container-lowest px-4 text-base text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-              fieldErrors.email ? "border-error" : "border-outline-variant"
-            }`}
+            className={fieldErrors.email ? "!border-error" : ""}
             placeholder="name@example.com"
           />
           {fieldErrors.email ? (
@@ -224,60 +210,48 @@ export function EnquiryForm({ defaultCollege }: { defaultCollege?: CollegeSlug }
         </div>
 
         <div>
-          <label
-            htmlFor="enquiry-college"
-            className="mb-1.5 block text-xs font-semibold text-on-surface-variant"
-          >
+          <label htmlFor="enquiry-college" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
             College of interest <span className="text-error">*</span>
           </label>
-          <select
+          <SoftSelect
             id="enquiry-college"
             name="collegeSlug"
             value={collegeSlug}
             onChange={(e) => setCollegeSlug(e.target.value as CollegeSlug)}
-            className="min-h-[48px] w-full rounded-md border border-outline-variant bg-surface-container-lowest px-4 text-base text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             {COLLEGE_SLUGS.map((slug) => (
               <option key={slug} value={slug}>
                 DDR {COLLEGE_LABELS[slug]} College
               </option>
             ))}
-          </select>
+          </SoftSelect>
         </div>
       </div>
 
       <div>
-        <label
-          htmlFor="enquiry-program"
-          className="mb-1.5 block text-xs font-semibold text-on-surface-variant"
-        >
+        <label htmlFor="enquiry-program" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
           Program interest (optional)
         </label>
-        <input
+        <SoftInput
           id="enquiry-program"
           name="programInterest"
           type="text"
           value={programInterest}
           onChange={(e) => setProgramInterest(e.target.value)}
-          className="min-h-[48px] w-full rounded-md border border-outline-variant bg-surface-container-lowest px-4 text-base text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           placeholder="Official course catalog pending publication"
         />
       </div>
 
       <div>
-        <label
-          htmlFor="enquiry-message"
-          className="mb-1.5 block text-xs font-semibold text-on-surface-variant"
-        >
+        <label htmlFor="enquiry-message" className="mb-1.5 block text-xs font-bold text-on-surface-variant">
           Message / questions (optional)
         </label>
-        <textarea
+        <SoftTextarea
           id="enquiry-message"
           name="message"
           rows={4}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          className="w-full rounded-md border border-outline-variant bg-surface-container-lowest px-4 py-3 text-base text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           placeholder="Share any questions regarding admissions."
         />
       </div>
@@ -289,9 +263,9 @@ export function EnquiryForm({ defaultCollege }: { defaultCollege?: CollegeSlug }
             type="checkbox"
             checked={consentAccepted}
             onChange={(e) => setConsentAccepted(e.target.checked)}
-            className="mt-1 h-5 w-5 rounded-sm border-outline text-primary focus-visible:outline-2 focus-visible:outline-primary"
+            className="mt-1 h-5 w-5 rounded border-outline accent-primary focus-visible:outline-2 focus-visible:outline-primary"
           />
-          <span className="text-sm text-on-surface-variant">
+          <span className="text-sm leading-6 text-on-surface-variant">
             I agree to be contacted by DDR Group of Institutions regarding this admission
             enquiry once official admissions support is active.
           </span>
@@ -301,11 +275,7 @@ export function EnquiryForm({ defaultCollege }: { defaultCollege?: CollegeSlug }
         ) : null}
       </div>
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-primary px-6 py-3 text-sm font-semibold text-on-primary transition-colors duration-120 hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-auto"
-      >
+      <SoftButton type="submit" size="lg" disabled={submitting} className="w-full sm:w-auto">
         {submitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -314,7 +284,7 @@ export function EnquiryForm({ defaultCollege }: { defaultCollege?: CollegeSlug }
         ) : (
           <span>Submit Enquiry</span>
         )}
-      </button>
+      </SoftButton>
     </form>
   );
 }

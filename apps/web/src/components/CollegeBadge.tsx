@@ -23,7 +23,7 @@ export function CollegeBadge({ slug }: { slug: CollegeSlug | "group" }) {
   const meta = STYLES[slug];
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${meta.className}`}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-white/55 px-3 py-1 text-xs font-semibold shadow-sm ${meta.className}`}
     >
       {meta.label}
     </span>

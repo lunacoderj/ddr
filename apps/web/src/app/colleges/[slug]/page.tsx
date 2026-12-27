@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CollegeBadge } from "@/components/CollegeBadge";
+import { softButtonClasses } from "@/components/SoftUi";
 import { EmptyState, PageHeader } from "@/components/StatusState";
 import {
   getPublicCollegeBySlug,
@@ -44,9 +45,13 @@ export default async function CollegeDetailPage({
   const facilities = getPublicFacilities(college.slug);
   const notices = getPublicNotices(college.slug);
 
+  const heroVariant =
+    college.slug === "nursing" ? "nursing" : college.slug === "physiotherapy" ? "physio" : "default";
+
   return (
     <div>
       <PageHeader
+        variant={heroVariant}
         eyebrow={<CollegeBadge slug={college.slug} />}
         title={college.name}
         description={
@@ -54,10 +59,7 @@ export default async function CollegeDetailPage({
           "Official institutional overview and affiliation records will appear here once verified and published."
         }
         actions={
-          <Link
-            href={`/admissions?college=${college.slug}`}
-            className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-primary px-5 text-sm font-semibold text-on-primary transition-colors duration-120 hover:bg-primary-container"
-          >
+          <Link href={`/admissions?college=${college.slug}`} className={softButtonClasses("hero", "md")}>
             Admission Enquiry
           </Link>
         }
@@ -65,7 +67,7 @@ export default async function CollegeDetailPage({
 
       <div className="mx-auto max-w-[1280px] space-y-10 px-4 py-12 sm:px-6">
         <section>
-          <h2 className="mb-4 text-2xl font-semibold text-on-surface">Courses Offered</h2>
+          <h2 className="mb-4 text-2xl font-bold text-on-surface">Courses Offered</h2>
           {courses.length === 0 ? (
             <EmptyState
               title="No published courses yet"
@@ -77,7 +79,7 @@ export default async function CollegeDetailPage({
         </section>
 
         <section>
-          <h2 className="mb-4 text-2xl font-semibold text-on-surface">Faculty Profiles</h2>
+          <h2 className="mb-4 text-2xl font-bold text-on-surface">Faculty Profiles</h2>
           {faculty.length === 0 ? (
             <EmptyState
               title="Faculty directory pending"
@@ -87,7 +89,7 @@ export default async function CollegeDetailPage({
         </section>
 
         <section>
-          <h2 className="mb-4 text-2xl font-semibold text-on-surface">Infrastructure &amp; Facilities</h2>
+          <h2 className="mb-4 text-2xl font-bold text-on-surface">Infrastructure &amp; Facilities</h2>
           {facilities.length === 0 ? (
             <EmptyState
               title="Facilities information pending"
@@ -97,7 +99,7 @@ export default async function CollegeDetailPage({
         </section>
 
         <section>
-          <h2 className="mb-4 text-2xl font-semibold text-on-surface">College Notices</h2>
+          <h2 className="mb-4 text-2xl font-bold text-on-surface">College Notices</h2>
           {notices.length === 0 ? (
             <EmptyState
               title="No notices published yet"
