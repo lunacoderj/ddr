@@ -11,6 +11,8 @@ out/
 .expo/
 .wrangler/
 coverage/
+*.tsbuildinfo
+next-env.d.ts
 
 # Environment & secrets (NEVER COMMIT)
 .env
