@@ -11,6 +11,9 @@
   "scripts": {
     "dev:api": "pnpm --filter @ddr/api dev",
     "build": "turbo run build",
+    "build:api": "pnpm --filter @ddr/api build",
+    "deploy:api": "pnpm --filter @ddr/api run deploy",
+    "deploy:api:dry-run": "pnpm --filter @ddr/api run deploy:dry-run",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "clean": "turbo run clean"
