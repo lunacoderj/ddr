@@ -5,6 +5,373 @@ This file is append-only — do not rewrite or remove previous entries.
 
 ---
 
+## 2026-12-27 17:45
+
+### Task
+Fix Cloudflare monorepo deployment configuration for `@ddr/api` (`apps/api`).
+
+### Result
+Identified root cause: Cloudflare Workers Builds executed `npx wrangler deploy` from the monorepo root (`/`) where `pnpm-workspace.yaml` exists and no root `wrangler.toml` exists. Added explicit Worker deploy scripts in `apps/api/package.json` (`deploy`, `deploy:dry-run`) and root `package.json` (`build:api`, `deploy:api`, `deploy:api:dry-run` using `pnpm --filter @ddr/api run deploy` to avoid pnpm's reserved built-in `deploy` command). Preserved monorepo layout, `apps/api/wrangler.toml`, auth/RBAC, and separate Next.js web/admin deployments. **Local validation only — NO remote deployment performed.**
+
+### Files Created
+- `docs/cloudflare-monorepo-deployment-fix-report.md` (includes step-by-step Supabase & Cloudflare credentials setup guide)
+
+### Files Modified
+- `apps/api/package.json`
+- `package.json`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS}.md`
+
+### Testing & Verification (Local Only)
+- `pnpm install --frozen-lockfile` — PASS (`INSTALL_EXIT=0`, 11 workspace projects, 10.4s)
+- `pnpm -r typecheck` — PASS (`TYPECHECK_EXIT=0`, `10/10` packages)
+- `pnpm --filter @ddr/api test` — PASS (`API_TEST_EXIT=0`, `30/30` tests, `15/15` suites)
+- `pnpm --filter @ddr/api exec wrangler deploy --dry-run` — PASS (`DRYRUN_EXIT=0`, `1423.94 KiB / gzip: 228.23 KiB`)
+- `pnpm run deploy:api:dry-run` — PASS (`SCRIPT_DRYRUN_EXIT=0`, `1423.94 KiB / gzip: 228.23 KiB`)
+
+### Next Step
+Configure Cloudflare Worker settings & Supabase/Cloudflare secrets using the setup guide before approving remote deployment.
+
+---
+
+## 2026-12-27 17:38
+
+### Task
+Phase 6 — Stage 8: Bulk Import & Import History (`@ddr/contracts`, `@ddr/utils`, `@ddr/db`, `@ddr/api-client`, `@ddr/api`, `@ddr/admin`).
+
+### Result
+Implemented complete end-to-end CSV/XLSX bulk import for **Students** and **Faculty** plus Import History & Error Reports with zero new DB migrations (`bulk_import_jobs` & `bulk_import_rows` reused; **57 tables, 21 enums, 57/57 RLS-enabled** unchanged). Added zero-dependency RFC 4180 CSV + OOXML `.xlsx` parser (ignores `<f>` formulas, 12 MB zip-bomb cap, rejects legacy `.xls`, neutralizes CSV formula injection, strips path traversal, masks PII), 4 duplicate/conflict categories (`DB_DUPLICATE`, `FILE_DUPLICATE`, `RELATION_ERROR`, `IDENTITY_CONFLICT`), bounded resumable chunks (`<=50` rows, UI uses `25`), `FOR UPDATE` job lock, default `pending` status, zero auto Class/Course Teacher assignments, safe retries, cancel-preserving history, and strict 5-role RBAC (`super_admin` R/W, `principal` RO, `accountant`/`faculty`/`student` `403`, unauth `401`). Built `/bulk-import`, `/bulk-import/students`, `/bulk-import/faculty`, `/bulk-import/history`, `/import-history`, and `/bulk-import/[id]`. **LOCAL/OFFLINE PGlite only — live Supabase & DLT SMS NOT connected. Zero real institutional data imported.**
+
+### Files Created
+- `packages/utils/src/{import-parser,import-parser.test}.ts`
+- `packages/db/src/repositories/import-repository.ts`
+- `apps/api/src/routes/admin-imports.ts`, `apps/api/src/phase6-imports.test.ts`
+- `apps/admin/src/components/imports/{BulkImportDashboardView,BulkImportWizard,ImportHistoryView,ImportJobDetailView}.tsx`
+- `apps/admin/src/app/(protected)/bulk-import/{page,students/page,faculty/page,history/page,[id]/page}.tsx`
+- `docs/design-audit/screenshots/phase6-stage8/*.png` (8 screenshots)
+- `docs/phase-6-stage-8-bulk-import-report.md`
+
+### Files Modified
+- `packages/contracts/src/imports.ts`, `packages/utils/src/index.ts`, `packages/db/src/index.ts`, `packages/api-client/src/index.ts`
+- `apps/api/src/{index,services/database}.ts`
+- `apps/admin/src/{app/(protected)/import-history/page.tsx,components/students/student-ui.tsx,lib/navigation.ts,lib/admin.test.ts}`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS}.md`
+
+### Testing & Builds (LOCAL/OFFLINE PGlite)
+- `pnpm -r typecheck` — PASS (`10/10`, `TYPECHECK_EXIT=0`)
+- Workspace tests — PASS (`65/65`: `design-tokens` 5/5, `utils` 9/9, `db` 7/7, `admin` 3/3, `web` 4/4, `mobile` 7/7, `api` 30/30)
+- `pnpm --filter @ddr/admin build` — PASS (`33` routes, `31/31` prerendered)
+- `pnpm --filter @ddr/web build` — PASS (`22/22` routes)
+- `pnpm --filter @ddr/mobile export:android` — PASS (`3.3MB` Hermes `.hbc`, cleaned)
+- Live Chromium CDP — PASS (`VERIFY_EXIT=0`, `0` console/page errors, `6/6` viewports `overflow: false` & `smallTargets: 0`, 8 screenshots visually inspected)
+
+### Next Step
+Await explicit owner approval before starting Phase 6 Stage 9 (Administration Console & Audit History). **Stage 9 has NOT started.**
+
+---
+
+## 2026-12-27 17:02
+
+### Task
+Phase 6 — Stage 7: Fee & Attendance Configuration (`@ddr/contracts`, `@ddr/db`, `@ddr/api-client`, `@ddr/api`, `@ddr/admin`).
+
+### Result
+Implemented complete Fee Configuration (`/fees`, `/fees/[id]`) and Attendance Policy Configuration (`/attendance`) modules with strict 5-role server-enforced RBAC (`super_admin` R/W, `principal` RO 3 colleges, `accountant` RO assigned college fee config only, `faculty`/`student` denied `403`, unauth `401`). Added strictly additive Migration `0005` (`public.fee_structure_installments` template table + additive metadata columns on `fee_structures`, `fee_components`, `fine_penalty_policies`, and reused `attendance_policies`; **57 tables, 21 enums, 57/57 RLS-enabled**) plus standalone `0005_phase6_rollback.sql`. Added exact BigInt integer-paise INR arithmetic (zero floats), installment sum verification (`400` on mismatch, never silently adjusted), duplicate component prevention, `student_fee_assignments` deletion guard (`409`), concurrent attendance policy serialization (`[201, 409]`), unconfirmed default labeling, and atomic `audit_logs`. Fixed missing `.soft-btn-primary`/`.soft-btn-secondary` styles in `apps/admin/src/app/globals.css` caught during screenshot inspection. **LOCAL/OFFLINE PGlite only — live Supabase & DLT SMS NOT connected. Zero real institutional data seeded.**
+
+### Files Created
+- `packages/db/migrations/0005_phase6_fee_attendance_config.sql`, `packages/db/migrations/rollback/0005_phase6_rollback.sql`
+- `packages/contracts/src/config-modules.ts`
+- `packages/db/src/repositories/config-repository.ts`, `packages/db/src/phase6-config-migration.test.ts`
+- `apps/api/src/routes/admin-config.ts`, `apps/api/src/phase6-config.test.ts`
+- `apps/admin/src/components/fees/{FeeConfigurationView,FeeStructureDetailView}.tsx`, `apps/admin/src/app/(protected)/fees/[id]/page.tsx`
+- `apps/admin/src/components/attendance/AttendanceConfigurationView.tsx`
+- `docs/design-audit/screenshots/phase6-stage7/*.png` (8 screenshots)
+- `docs/phase-6-stage-7-fee-attendance-configuration-report.md`
+
+### Files Modified
+- `packages/db/migrations/meta/_journal.json`, `packages/db/src/schema/{finance,attendance}.ts`, `packages/db/src/{index,schema.test,phase6-imports-policies.test}.ts`
+- `packages/contracts/src/index.ts`, `packages/api-client/src/index.ts`
+- `apps/api/src/{index,services/database}.ts`
+- `apps/admin/src/app/globals.css`, `apps/admin/src/app/(protected)/{fees,attendance}/page.tsx`, `apps/admin/src/components/students/student-ui.tsx`, `apps/admin/src/lib/{navigation,admin.test}.ts`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS,DATABASE}.md`
+
+### Testing & Builds (LOCAL/OFFLINE PGlite)
+- `pnpm -r typecheck` — PASS (`10/10`, `TYPECHECK_EXIT=0`)
+- Workspace tests — PASS (`60/60`: `design-tokens` 5/5, `utils` 5/5, `db` 7/7, `admin` 3/3, `web` 4/4, `mobile` 7/7, `api` 29/29)
+- `pnpm --filter @ddr/admin build` — PASS (`29` routes; rebuilt post-CSS button polish)
+- `pnpm --filter @ddr/web build` — PASS (`22/22` routes)
+- `pnpm --filter @ddr/mobile export:android` — PASS (`3.3MB` Hermes `.hbc`, cleaned)
+- Live Chromium CDP — PASS (`VERIFY_EXIT=0`, `0` console/page errors, `6/6` viewports `overflow: false` & `smallTargets: 0`, 8 screenshots visually inspected)
+
+### Next Step
+Await explicit owner approval before starting Phase 6 Stage 8 (Bulk Excel/CSV Import Engine). **Stage 8 has NOT started.**
+
+---
+
+## 2026-12-27 16:05
+
+### Task
+Phase 6 — Web Application UI/UX Enhancement (`apps/web` Soft UI + Claymorphism).
+
+### Result
+Upgraded `apps/web` to match the tactile Soft UI / Neumorphic visual quality of `apps/mobile` while keeping a desktop-first SaaS layout strictly driven by `@ddr/design-tokens`. Added selective dimensional surfaces (`.soft-header`, `.soft-card`, `.soft-elevated`, `.soft-elevated-hover`, `.soft-inset`, `.soft-hero` + Paramedical/Nursing/Physio light & dark variants, `.soft-btn-*`, `.soft-icon-well`, `.soft-input`), equal light and dark mode polish, and zero fabricated institutional data. Fixed RSC boundary (`SoftModal.tsx` split from `SoftUi.tsx`), compact-viewport header overflow (`1024px`, `390px`, `360px`), dark-mode Nursing/Physio hero specificity, and `/login` grid `items-start` alignment. **Zero DB schema, SQL migration, API endpoint, auth, RBAC, or `apps/mobile` changes made.**
+
+### Files Created
+- `apps/web/src/components/SoftUi.tsx`
+- `apps/web/src/components/SoftModal.tsx`
+- `docs/design-audit/screenshots/phase6-web-ui/*.png` (12 screenshots)
+- `docs/phase-6-web-ui-enhancement-report.md`
+
+### Files Modified
+- `apps/web/src/app/globals.css`
+- `apps/web/src/components/{SiteHeader,SiteFooter,ThemeToggle,CollegeBadge,StatusState,EnquiryForm,FilterViews}.tsx`
+- `apps/web/src/app/{page,colleges/page,colleges/[slug]/page,about/page,contact/page,login/page,portal/[role]/page}.tsx`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS}.md`
+
+### Testing & Verification
+- `pnpm --filter @ddr/web typecheck` — PASS (`WEB_TC_EXIT=0`)
+- `pnpm --filter @ddr/web test` — PASS (`WEB_TEST_EXIT=0`, `4/4`)
+- `pnpm --filter @ddr/web build` — PASS (`WEB_BUILD_EXIT=0`, `22/22` routes, `/` JS `932 B`)
+- Live Chromium CDP — PASS (`VERIFY_EXIT=0`, `0` console/page errors, `6/6` viewports `overflow: false`: `1440×900`, `1280×800`, `1024×768`, `768×1024`, `390×844`, `360×800`, 12 screenshots visually inspected; note: 5 `*-light.png` captures persisted dark mode via `localStorage` in the script — light mode verified on `home-desktop-light.png`, `login-desktop-light.png`, and `home-mobile-nav.png`)
+
+### Next Step
+Await explicit owner approval before starting Phase 6 Stage 7 (Fee & Attendance Configuration). **Stage 7 has NOT started.**
+
+---
+
+## 2026-12-27 15:35
+
+### Task
+Phase 6 — Stage 6: Principal & Accountant Management + Workstation Security Lifecycle.
+
+### Result
+Implemented complete Principal (`/principal`, strictly 1 active group-wide across all 3 colleges) and Accountant (`/accountants`, 3-college grid, strictly 1 active per college) governance modules plus full Workstation Security Lifecycle (`pending_approval` → `active` with single-use opaque token → `revoked` with immediate bound-session termination). Zero new migrations (`56 tables, 21 enums, 56/56 RLS` preserved); concurrency serialized via `FOR UPDATE` row locking on `public.colleges`. Fixed `StatusBadge` single-line pill wrapping (`whitespace-nowrap shrink-0`). Strictly restricted to `super_admin`; Principal/Super Admin oversight never blocked by accountant workstation check; protected Super Admin accounts cannot be modified or revoked from Principal scope. Verified via PGlite (`phase6-leadership.test.ts`), full typecheck, builds, Android export, and 8 visually inspected Chromium CDP screenshots. **LOCAL/OFFLINE PGlite only — live Supabase & DLT SMS NOT connected.**
+
+### Files Created
+- `packages/contracts/src/leadership.ts`
+- `packages/db/src/repositories/leadership-repository.ts`
+- `apps/api/src/routes/admin-leadership.ts`, `apps/api/src/phase6-leadership.test.ts`
+- `apps/admin/src/components/leadership/{PrincipalManagementView,AccountantsManagementView}.tsx`
+- `docs/design-audit/screenshots/phase6-stage6/*.png` (8 screenshots)
+- `docs/phase-6-stage-6-principal-accountant-management-report.md`
+
+### Files Modified
+- `packages/contracts/src/index.ts`, `packages/db/src/index.ts`, `packages/api-client/src/index.ts`
+- `apps/api/src/{services/database,index}.ts`
+- `apps/admin/src/{app/(protected)/principal/page.tsx,app/(protected)/accountants/page.tsx,lib/navigation.ts,lib/admin.test.ts,components/students/student-ui.tsx}`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS,DATABASE}.md`
+
+### Testing & Builds (LOCAL/OFFLINE PGlite)
+- `pnpm -r typecheck` — PASS (`9/9`, exit `0`)
+- `pnpm -r --if-present test` + Stage 6 rerun — PASS (`57/57`: `@ddr/design-tokens` 5/5, `@ddr/utils` 5/5, `@ddr/db` 6/6, `@ddr/admin` 3/3, `@ddr/mobile` 7/7, `@ddr/web` 4/4, `@ddr/api` 27/27)
+- `pnpm --filter @ddr/admin build` — PASS (`28/28` routes)
+- `pnpm --filter @ddr/web build` — PASS (`22/22` routes)
+- `pnpm --filter @ddr/mobile export:android` — PASS (`3.3MB` Hermes `.hbc`, cleaned)
+- Live CDP verification — PASS (`VERIFY_EXIT=0`, 5/5 viewports `overflow: false` & `smallTargets: 0`, `0` console/page errors, 8 screenshots inspected)
+
+### Next Step
+Await explicit owner approval before starting Phase 6 Stage 7 (Fee & Attendance Configuration). **Stage 7 has NOT started.**
+
+---
+
+## 2026-12-27 14:52
+
+### Task
+Phase 6 — Stage 5: Faculty Management (`@ddr/contracts`, `@ddr/db`, `@ddr/api-client`, `@ddr/api`, `@ddr/admin`).
+
+### Result
+Implemented complete Faculty Management across the existing centralized PostgreSQL schema (zero new migrations; 56 tables / 21 enums / 56/56 RLS preserved). Added 6-step Faculty Registration Wizard (`/faculty/new`), Faculty Directory with live DB KPIs (`Total`, `Active`, `Inactive`, `Course Teachers`, `Class Teachers`, `By College`) / search / dependent filters / assignment-type filter / SQL pagination / desktop table & mobile cards (`/faculty`), and Faculty Detail Profile (`/faculty/[id]`) with 8 sections plus Edit Profile, Update Affiliation, Assign Course Teacher, Assign/Replace Class Teacher (serialized with `SELECT ... FOR UPDATE` + DB partial unique index `uq_active_class_teacher_per_section` + live lookup + explicit replacement confirmation), Update Status (with instant session revocation), Deactivate/Relieve (history preserved), and Admin Mobile-Number Change. Strictly restricted to `super_admin`. Verified via PGlite (`phase6-faculty.test.ts` covering all 22 assertions), full typecheck, builds, Android export, and 8 visually inspected Chromium CDP screenshots (`smallTargets: 0`, `overflow: false` on all 5 viewports). **LOCAL/OFFLINE PGlite only — live Supabase & DLT SMS NOT connected.**
+
+### Files Created
+- `packages/contracts/src/faculty.ts`
+- `packages/db/src/repositories/faculty-repository.ts`
+- `apps/api/src/routes/admin-faculty.ts`, `apps/api/src/phase6-faculty.test.ts`
+- `apps/admin/src/components/faculty/{FacultyListView,FacultyRegistrationWizard,FacultyDetailView}.tsx`
+- `apps/admin/src/app/(protected)/faculty/{new/page,[id]/page}.tsx`
+- `docs/design-audit/screenshots/phase6-stage5/*.png` (8 screenshots)
+- `docs/phase-6-stage-5-faculty-management-report.md`
+
+### Files Modified
+- `packages/contracts/src/index.ts`, `packages/db/src/index.ts`, `packages/api-client/src/index.ts`
+- `apps/api/src/{services/database,index}.ts`
+- `apps/admin/src/{app/(protected)/faculty/page.tsx,lib/navigation.ts,lib/admin.test.ts}`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS,DATABASE}.md`
+
+### Testing & Builds (LOCAL/OFFLINE PGlite)
+- `pnpm -r typecheck` — PASS (`9/9` packages, exit `0`)
+- `pnpm -r --if-present test` — PASS (`56/56` tests: `@ddr/design-tokens` 5/5, `@ddr/utils` 5/5, `@ddr/db` 6/6, `@ddr/admin` 3/3, `@ddr/mobile` 7/7, `@ddr/web` 4/4, `@ddr/api` 26/26)
+- `pnpm --filter @ddr/admin build` — PASS (`28/28` routes: 26 static + `ƒ /students/[id]` + `ƒ /faculty/[id]`)
+- `pnpm --filter @ddr/web build` — PASS (`22/22` static pages)
+- `pnpm --filter @ddr/mobile export:android` — PASS (`3.3MB` Hermes `.hbc`, cleaned)
+- Live CDP verification — PASS (`VERIFY_EXIT=0`, 5/5 viewports `overflow: false` & `smallTargets: 0`, `0` console/page errors, 8 screenshots inspected)
+
+### Next Step
+Await explicit owner approval before starting Phase 6 Stage 6 (Principal & Accountant Provisioning). **Stage 6 has NOT started.**
+
+---
+
+## 2026-12-27 13:18
+
+### Task
+Phase 6 — Stage 4: Student Management (`@ddr/contracts`, `@ddr/db`, `@ddr/api-client`, `@ddr/api`, `@ddr/admin`) + Stage 3 UI polish fixes.
+
+### Result
+Implemented complete Student Management across the centralized PostgreSQL schema (zero new migrations; 56 tables / 21 enums / 56/56 RLS preserved). Added 5-step Student Registration Wizard (`/students/new`), Student Directory with live DB summary KPIs / search / dependent filters / SQL pagination / desktop table & mobile cards / safe CSV header template prep (`/students`), and Student Detail Profile (`/students/[id]`) with 5 tabs plus Edit Profile, Change Academic Assignment, Update Status (with instant session revocation), and Admin Mobile-Number Change workflows. Strictly restricted to `super_admin`. Fixed Stage 3 breadcrumb `44px` touch target and `"Super Admin Console"` subtitle clip. Verified via isolated PGlite (`phase6-students.test.ts`), full typecheck, builds, Android export, and 7 visually inspected Chromium CDP screenshots (`smallTargets: 0`, `overflow: false` on all 5 viewports). **LOCAL/OFFLINE PGlite only — live Supabase & DLT SMS NOT connected.**
+
+### Files Created
+- `packages/contracts/src/students.ts`
+- `packages/db/src/repositories/student-repository.ts`
+- `apps/api/src/routes/admin-students.ts`, `apps/api/src/phase6-students.test.ts`
+- `apps/admin/src/components/students/{student-ui,StudentListView,StudentRegistrationWizard,StudentDetailView}.tsx`
+- `apps/admin/src/app/(protected)/students/{new/page,[id]/page}.tsx`
+- `docs/design-audit/screenshots/phase6-stage4/*.png` (7 screenshots)
+- `docs/phase-6-stage-4-student-management-report.md`
+
+### Files Modified
+- `packages/contracts/src/index.ts`, `packages/db/src/index.ts`, `packages/api-client/src/index.ts`
+- `apps/api/src/{services/database,index}.ts`
+- `apps/admin/src/{app/(protected)/students/page.tsx,lib/navigation.ts,lib/admin.test.ts,components/StatusStates.tsx,components/AdminLayout.tsx}`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS,DATABASE}.md`
+
+### Testing & Builds (LOCAL/OFFLINE PGlite)
+- `pnpm -r typecheck` — PASS (`9/9` packages, exit `0`)
+- `pnpm -r --if-present test` + Stage 4 targeted rerun — PASS (`55/55` tests: `@ddr/design-tokens` 5/5, `@ddr/utils` 5/5, `@ddr/db` 6/6, `@ddr/api` 25/25, `@ddr/admin` 3/3, `@ddr/mobile` 7/7, `@ddr/web` 4/4)
+- `pnpm --filter @ddr/admin build` — PASS (`27/27` routes: 26 static + dynamic `ƒ /students/[id]`)
+- `pnpm --filter @ddr/web build` — PASS (`22/22` static pages)
+- `pnpm --filter @ddr/mobile export:android` — PASS (`3.3MB` Hermes `.hbc`, cleaned)
+- Live CDP verification — PASS (`VERIFY_EXIT=0`, 5/5 viewports `overflow: false` & `smallTargets: 0`, `clipped: false` subtitle fix, `0` console/page errors, 7 screenshots inspected)
+
+### Next Step
+Await explicit owner approval before starting Phase 6 Stage 5 (Faculty Management). **Stage 5 has NOT started.**
+
+---
+
+## 2026-12-27 12:38
+
+### Task
+Phase 6 — Stage 3: Academic Management (10 modules across `@ddr/contracts`, `@ddr/db`, `@ddr/api-client`, `@ddr/api`, `@ddr/admin`).
+
+### Result
+Implemented full CRUD, search, college/parent filters, SQL pagination, cross-college validation, atomic single current academic year selection, dependent-record deletion guards (`409`), atomic `audit_logs` writes, and explicit Syllabus metadata storage boundary across all 10 academic modules (`colleges`, `departments`, `academic_programs`, `courses`, `academic_years`, `semesters`, `subjects`, `classes`, `sections`, `syllabus_documents`) using existing centralized schema (zero new migrations). Replaced `/academic` placeholder with hub + 10 dedicated Soft UI management routes strictly restricted to `super_admin`. Verified via PGlite (all 18 required test assertions), full typecheck, builds, Android export, and 6 visually inspected live-backed Chromium CDP screenshots. **LOCAL/OFFLINE PGlite only — live Supabase & R2 NOT connected.**
+
+### Files Created
+- `packages/contracts/src/academics.ts`
+- `packages/db/src/repositories/academic-repository.ts`
+- `apps/api/src/routes/admin-academics.ts`, `apps/api/src/phase6-academic.test.ts`
+- `apps/admin/src/components/academic/{AcademicShared,CollegesManager,StructureManagers,TimelineManagers,DeliveryManagers}.tsx`
+- `apps/admin/src/app/(protected)/academic/{colleges,departments,programs,courses,years,semesters,subjects,classes,sections,syllabus}/page.tsx`
+- `docs/design-audit/screenshots/phase6-stage3/*.png` (6 screenshots)
+- `docs/phase-6-stage-3-academic-management-report.md`
+
+### Files Modified
+- `packages/contracts/src/index.ts`, `packages/db/src/index.ts`, `packages/api-client/src/index.ts`
+- `apps/api/src/{services/database,index}.ts`
+- `apps/admin/src/{app/(protected)/academic/page.tsx,lib/navigation.ts,lib/admin.test.ts,components/AdminLayout.tsx}`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS,DATABASE}.md`
+
+### Testing & Builds (LOCAL/OFFLINE PGlite)
+- `pnpm -r typecheck` — PASS (`9/9` TypeScript packages, exit `0`)
+- `pnpm -r --if-present test` — PASS (`54/54` tests, exit `0`: `@ddr/design-tokens` 5/5, `@ddr/utils` 5/5, `@ddr/db` 6/6, `@ddr/admin` 3/3, `@ddr/web` 4/4, `@ddr/mobile` 7/7, `@ddr/api` 24/24)
+- `pnpm --filter @ddr/admin build` — PASS (`26/26` static pages)
+- `pnpm --filter @ddr/web build` — PASS (`22/22` static pages)
+- `pnpm --filter @ddr/mobile export:android` — PASS (`3.3MB` Hermes `.hbc`, cleaned)
+- Live CDP verification — PASS (`VERIFY_EXIT=0`, 5/5 viewports zero overflow, `0` console/page errors, 6 screenshots inspected)
+
+### Next Step
+Await explicit owner approval before starting Phase 6 Stage 4 (Student Management). **Stage 4 has NOT started.**
+
+---
+
+## 2026-12-27 12:12
+
+### Task
+Phase 6 — Stage 2: Super Admin Application Foundation and Dashboard (`apps/admin` + `GET /api/v1/admin/dashboard/summary`).
+
+### Result
+Built dedicated `apps/admin` Next.js App Router workspace (port `3001`) strictly gated to `super_admin` via existing Phase 5 auth/session APIs (`GET /api/v1/auth/me` verification, refresh rotation, logout, zero mock login), reusable Soft UI component library aligned to `@ddr/design-tokens`, responsive 12-item sidebar/mobile drawer (11 honest upcoming-stage pages), real SQL aggregate `GET /api/v1/admin/dashboard/summary` endpoint (`admin-repository.ts`, single scalar query, zero multi-role double-counting), `getAdminDashboardSummary()` in `@ddr/api-client`, and full Dashboard UI with loading skeletons, error/retry, and honest empty states. Verified live end-to-end against ephemeral PGlite-backed Hono API via Chromium CDP across 5 viewports (`0` overflow, `0` small touch targets, `0` console/page errors) with 5 visually inspected screenshots (fixed minor sidebar label truncation caught during review). **LOCAL/OFFLINE PGlite only — live Supabase & DLT SMS NOT connected.**
+
+### Files Created
+- `apps/admin/` (`package.json`, `tsconfig.json`, `next.config.ts`, `postcss.config.mjs`, `.env.example`, `src/app/**`, `src/lib/**`, `src/components/**` — 9 UI modules, 12 routes + `/login` + `error.tsx` + `not-found.tsx`)
+- `packages/db/src/repositories/admin-repository.ts`
+- `apps/api/src/phase6-dashboard.test.ts`
+- `docs/design-audit/screenshots/phase6-stage2/*.png` (5 screenshots)
+- `docs/phase-6-stage-2-super-admin-foundation-report.md`
+
+### Files Modified
+- `apps/admin/README.md`, `packages/contracts/src/admin.ts`, `packages/api-client/src/index.ts`, `packages/db/src/index.ts`, `apps/api/src/services/database.ts`, `apps/api/src/routes/protected.ts`, `pnpm-lock.yaml`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS}.md`
+
+### Testing & Builds (LOCAL/OFFLINE PGlite)
+- `pnpm -r typecheck` — PASS (`9/9` TypeScript packages, exit `0`)
+- `pnpm -r --if-present test` — PASS (`53/53` tests, exit `0`: `@ddr/design-tokens` 5/5, `@ddr/utils` 5/5, `@ddr/db` 6/6, `@ddr/web` 4/4, `@ddr/mobile` 7/7, `@ddr/admin` 3/3, `@ddr/api` 23/23)
+- `pnpm --filter @ddr/admin build` — PASS (`16/16` static pages)
+- `pnpm --filter @ddr/web build` — PASS (`22/22` static pages)
+- `pnpm --filter @ddr/mobile export:android` — PASS (`3.3MB` Hermes `.hbc`, cleaned)
+- Live CDP responsive/auth verification — PASS (`1440×900`, `1280×800`, `768×1024`, `390×844`, `360×800`; `0` overflow, `0` small targets, `0` console/page errors; 5 screenshots visually inspected)
+
+### Next Step
+Await owner approval before starting Phase 6 Stage 3 (Academic Management). **Stage 3 has NOT started.**
+
+---
+
+## 2026-12-27 11:40
+
+### Task
+Phase 6 — Stage 1: Database & API Foundation, Dependency Restoration, and Security Hardening.
+
+### Result
+Completed all 5 Stage 1 tasks sequentially: restored workspace dependencies cleanly via `pnpm install --frozen-lockfile` (`+32` packages, zero lockfile changes), added Phase 6 migration `0004_phase6_imports_and_policies.sql` + standalone rollback `0004_phase6_rollback.sql` (`bulk_import_jobs`, `bulk_import_rows`, `attendance_policies`, 3 enums, 2 audit read indexes; 56/56 tables RLS-enabled), authored shared Phase 6 Zod contracts (`admin.ts`, `imports.ts`, exact INR decimals, CSV formula-injection sanitizer), and fixed all Phase 5 security/correctness gaps (transactional accountant workstation role & college validation, role-aware privileged device `pending_approval`, `mapDatabaseError` SQLSTATE normalization to `400`/`404`/`409`, and `workstationVerified` enforcement on accountant fee overview without blocking Principal/Super Admin). **LOCAL/OFFLINE PGlite only — live Supabase & DLT SMS NOT connected.**
+
+### Files Created
+- `packages/db/src/schema/imports.ts`
+- `packages/db/migrations/0004_phase6_imports_and_policies.sql`
+- `packages/db/migrations/rollback/0004_phase6_rollback.sql`
+- `packages/db/src/phase6-imports-policies.test.ts`
+- `packages/contracts/src/admin.ts`, `packages/contracts/src/imports.ts`
+- `apps/api/src/phase6-contracts.test.ts`, `apps/api/src/phase6-security.test.ts`
+- `docs/phase-6-stage-1-database-api-foundation-report.md`
+
+### Files Modified
+- `packages/db/src/schema/{enums,attendance,index}.ts`, `migrations/meta/_journal.json`, `src/repositories/auth-repository.ts`, `src/schema.test.ts`
+- `packages/contracts/src/index.ts`
+- `apps/api/src/routes/{auth,protected}.ts`, `src/services/database.ts`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS,DATABASE}.md`
+
+### Testing (LOCAL/OFFLINE PGlite)
+- `pnpm install --frozen-lockfile` — PASS (exit `0`, `+32` packages, lockfile unchanged)
+- `pnpm -r typecheck` — PASS (exit `0`, `8/8` TypeScript packages)
+- `pnpm -r --if-present test` — PASS (exit `0`, `48/48`: `@ddr/design-tokens` 5/5, `@ddr/utils` 5/5, `@ddr/db` 6/6, `@ddr/web` 4/4, `@ddr/mobile` 7/7, `@ddr/api` 21/21)
+
+### Next Step
+Await owner approval to start Phase 6 Stage 2 (`apps/admin` Next.js Super Admin UI foundation + dashboard summary endpoint). **Stage 2 has NOT started.**
+
+---
+
+## 2026-12-27 10:56
+
+### Task
+Phase 6 — Stage 0: Repository Inspection & Implementation Readiness (Super Admin Portal).
+
+### Result
+Completed read-only repository inspection covering architecture, all 53 tables / 18 enums / 4 migrations (`0000`–`0003`), auth/RBAC/RLS, frontend components, backend APIs, 12-module Super Admin gap analysis, Cloudflare Workers bulk-import feasibility, security gaps, known risks, and Stages 0–11 roadmap. Zero application code, schemas, migrations, dependencies, configs, or existing Phase 0–5 reports were modified. **STOPPED after Stage 0 awaiting owner approval before Stage 1.**
+
+### Files Created
+- `docs/phase-6-stage-0-inspection-report.md`
+
+### Files Modified
+- `PROJECT_MEMORY/CHANGELOG.md` (this record entry only)
+
+### Read-Only Verification Executed
+- `pnpm -r typecheck` — `@ddr/contracts`, `@ddr/utils`, `@ddr/design-tokens` PASS; `@ddr/db` FAIL (exit 2: `packages/db/node_modules` only has `.bin`, `@ddr`, and `typescript` — `drizzle-orm`, `pg`, `@electric-sql/pglite`, `@types/node` not linked locally)
+- `pnpm -r --if-present test` — `@ddr/design-tokens` 5/5 PASS, `@ddr/utils` 5/5 PASS; `@ddr/db` FAIL (exit 1: missing `@electric-sql/pglite`)
+- `pnpm --filter @ddr/api typecheck` — FAIL (exit 2: cascading `@ddr/db` & `@electric-sql/pglite` resolution)
+- `pnpm --filter @ddr/web typecheck` — PASS (exit 0); `pnpm --filter @ddr/web test` — 4/4 PASS
+- `pnpm --filter @ddr/mobile typecheck` — PASS (exit 0); `pnpm --filter @ddr/mobile test` — 7/7 PASS
+
+### Next Step
+Await project-owner approval to run `pnpm install` (repairing local `packages/db/node_modules`), decide Stage 1/2 open questions (`apps/admin` vs `apps/web`, device approval policy, workstation check, `fee_categories`, import parser), and begin Stage 1. **Stage 1 has NOT started.**
+
+---
+
 ## 2026-12-24 04:39
 
 ### Task

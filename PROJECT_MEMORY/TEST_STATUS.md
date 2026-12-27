@@ -1,6 +1,113 @@
 # Test Status
 
-## Last Test Run
+## Last Test Run (Cloudflare Monorepo Deploy Fix Verification — Local Only)
+- **Date**: 2026-12-27 17:45 IST (`12:15 UTC`)
+- **Result**: **PASS** (`pnpm install --frozen-lockfile` exit `0`, `pnpm -r typecheck` `10/10`, `@ddr/api` tests `30/30` across `15/15` suites, `wrangler deploy --dry-run` & `pnpm run deploy:api:dry-run` `1423.94 KiB / gzip: 228.23 KiB` exit `0`)
+- **Remote Deploy Executed?** NO (local dry-run only).
+
+## Previous Test Run (Phase 6 — Stage 8, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-27 17:38 IST (`12:08 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `10/10`, tests `65/65`, `apps/admin` build `33` routes, `apps/web` build `22/22`, Android export `3.3MB`, live Chromium CDP `VERIFY_EXIT=0`, `6/6` viewports `overflow: false` & `smallTargets: 0`, `8` screenshots visually inspected)
+- **Packages**:
+  - `@ddr/design-tokens` (`5/5`)
+  - `@ddr/utils` (`9/9` — includes 4 new CSV/XLSX parser, `.xls` rejection, formula neutralization, masking & auto-map tests)
+  - `@ddr/db` (`7/7`)
+  - `@ddr/admin` (`3/3` — 10/12 nav modules implemented)
+  - `@ddr/web` (`4/4`)
+  - `@ddr/mobile` (`7/7`)
+  - `@ddr/api` (`30/30` — 29/29 existing green + `phase6-imports.test.ts` 1/1 passed standalone after prioritizing `name`/`adm`/`emp`/`phone` in error CSV preview)
+
+## Previous Test Run (Phase 6 — Stage 7, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-27 17:02 IST (`11:32 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `10/10`, tests `60/60`, `apps/admin` build `29` routes, `apps/web` build `22/22`, Android export `3.3MB`, live Chromium CDP `VERIFY_EXIT=0`, `6/6` viewports `overflow: false` & `smallTargets: 0`, `8` screenshots visually inspected)
+- **Packages**:
+  - `@ddr/design-tokens` (`5/5`)
+  - `@ddr/utils` (`5/5`)
+  - `@ddr/db` (`7/7` — includes `phase6-config-migration.test.ts`, `schema.test.ts` 57 tables / 57 RLS + `0005`→`0004`→`0000` rollback chain, `phase6-imports-policies.test.ts`)
+  - `@ddr/admin` (`3/3` — 8/12 modules implemented)
+  - `@ddr/web` (`4/4`)
+  - `@ddr/mobile` (`7/7`)
+  - `@ddr/api` (`29/29` — 28/28 existing green + `phase6-config.test.ts` 2/2 passed standalone after `loginStudent` test helper `phone` fix: BigInt paise precision, 5-role RBAC matrix, accountant college isolation, component duplicate & `student_fee_assignments` delete guard, installment sum mismatch rejection, archive immutability, concurrent attendance policy `[201, 409]`, and audit logs)
+
+## Previous Test Run (Phase 6 — `apps/web` Soft UI + Claymorphism Enhancement)
+- **Date**: 2026-12-27 16:05 IST (`10:35 UTC`)
+- **Result**: **PASS** (`@ddr/web` typecheck `WEB_TC_EXIT=0`, tests `4/4` `WEB_TEST_EXIT=0`, `next build` `22/22` routes `WEB_BUILD_EXIT=0`, live Chromium CDP `VERIFY_EXIT=0`, `0` console/page errors, `6/6` viewports `overflow: false`: `1440×900`, `1280×800`, `1024×768`, `768×1024`, `390×844`, `360×800`, 12 screenshots inspected)
+- **Scope**: `apps/web` UI/UX layer only — backend, DB migrations, auth, RBAC, and `apps/mobile` untouched.
+- **Note**: 5 `*-light.png` captures (`home-mobile-light.png`, `colleges-desktop-light.png`, `college-nursing-light.png`, `admissions-desktop-light.png`, `courses-desktop-light.png`) rendered dark theme due to persisted `localStorage` state in the CDP script; light theme verified directly on `home-desktop-light.png`, `login-desktop-light.png`, and `home-mobile-nav.png`.
+
+## Previous Test Run (Phase 6 — Stage 6, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-27 15:35 IST (`10:05 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `9/9`, tests `57/57`, `apps/admin` build `28/28`, `apps/web` build `22/22`, Android export `3.3MB`, live CDP verification `VERIFY_EXIT=0`, `5/5` viewports `overflow: false` & `smallTargets: 0`, `8` screenshots visually inspected)
+- **Packages**:
+  - `@ddr/design-tokens` (`5/5`)
+  - `@ddr/utils` (`5/5`)
+  - `@ddr/db` (`6/6`)
+  - `@ddr/admin` (`3/3`)
+  - `@ddr/web` (`4/4`)
+  - `@ddr/mobile` (`7/7`)
+  - `@ddr/api` (`27/27` — includes new `phase6-leadership.test.ts` covering concurrent Principal race `[201, 409]`, explicit replacement, Super Admin protection, 3-college Accountant uniqueness, workstation `pending_approval` → `active` → `revoked` lifecycle, revoked token rejected at OTP verify `403`, cross-college fee denial `403`, and session revocation)
+
+### Previous Test Run (Phase 6 — Stage 5, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-27 14:52 IST (`09:22 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `9/9`, `pnpm -r --if-present test` `56/56`, `apps/admin` build `28/28` incl. `ƒ /students/[id]` & `ƒ /faculty/[id]`, `apps/web` build `22/22`, Android export `3.3MB`, live CDP verification `VERIFY_EXIT=0`, `5/5` viewports `overflow: false` & `smallTargets: 0`, `8` screenshots visually inspected)
+- **Packages**:
+  - `@ddr/design-tokens` (`5/5`)
+  - `@ddr/utils` (`5/5`)
+  - `@ddr/db` (`6/6`)
+  - `@ddr/admin` (`3/3`)
+  - `@ddr/web` (`4/4`)
+  - `@ddr/mobile` (`7/7`)
+  - `@ddr/api` (`26/26` — includes new `phase6-faculty.test.ts` covering all 22 assertions: RBAC across all 5 roles, 6-step registration, duplicate employee code `409` + rollback, cross-college rejections, concurrent Class Teacher `[201, 409]` protection, explicit replacement + archived history, dual Course/Class Teacher responsibility, status/mobile session revocation, search/filters/pagination, and audit logs)
+
+### Previous Test Run (Phase 6 — Stage 4, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-27 13:18 IST (`07:48 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `9/9`, tests `55/55`, `apps/admin` build `27/27` incl. `ƒ /students/[id]`, `apps/web` build `22/22`, Android export `3.3MB`, live CDP verification `VERIFY_EXIT=0`, `5/5` viewports `overflow: false` & `smallTargets: 0`, `clipped: false` subtitle fix, `7` screenshots visually inspected)
+- **Packages**:
+  - `@ddr/design-tokens` (`5/5`)
+  - `@ddr/utils` (`5/5`)
+  - `@ddr/db` (`6/6`)
+  - `@ddr/admin` (`3/3`)
+  - `@ddr/web` (`4/4`)
+  - `@ddr/mobile` (`7/7`)
+  - `@ddr/api` (`25/25` — includes new `phase6-students.test.ts` covering RBAC across all 5 roles, 5-step registration, duplicate admission `409` + rollback, duplicate section roll `409`, cross-college `400`, status/mobile session revocation, search/filter/pagination, new-year enrollment history, and audit logs)
+
+### Previous Test Run (Phase 6 — Stage 3, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-27 12:38 IST (`07:08 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `9/9`, `pnpm -r --if-present test` `54/54`, `apps/admin` build `26/26`, `apps/web` build `22/22`, Android export `3.3MB`, live CDP verification `5/5` viewports `0` overflow + `6` screenshots inspected)
+- **Packages**:
+  - `@ddr/design-tokens` (`5/5`)
+  - `@ddr/utils` (`5/5`)
+  - `@ddr/db` (`6/6`)
+  - `@ddr/admin` (`3/3`)
+  - `@ddr/web` (`4/4`)
+  - `@ddr/mobile` (`7/7`)
+  - `@ddr/api` (`24/24` — includes new `phase6-academic.test.ts`)
+
+### Previous Test Run (Phase 6 — Stage 2, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-27 12:12 IST (`06:42 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `9/9`, `pnpm -r --if-present test` `53/53`, `apps/admin` build `16/16`, `apps/web` build `22/22`, Android export `3.3MB`, live CDP responsive check `5/5` viewports + `5` screenshots inspected)
+- **Packages**:
+  - `@ddr/design-tokens` (`5/5`)
+  - `@ddr/utils` (`5/5`)
+  - `@ddr/db` (`6/6`)
+  - `@ddr/web` (`4/4`)
+  - `@ddr/mobile` (`7/7`)
+  - `@ddr/admin` (`3/3`)
+  - `@ddr/api` (`23/23` — includes `phase6-dashboard.test.ts` `2/2`)
+
+### Previous Test Run (Phase 6 — Stage 1, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-27 11:36 IST (`06:06 UTC`)
+- **Result**: **PASS** (`pnpm install --frozen-lockfile` exit `0`, `pnpm -r typecheck` `8/8`, `pnpm -r --if-present test` `48/48`)
+- **Packages**:
+  - `@ddr/design-tokens` (`5/5`)
+  - `@ddr/utils` (`5/5`)
+  - `@ddr/db` (`6/6` — includes `phase6-imports-policies.test.ts` on 56 tables + standalone `0004_phase6_rollback.sql` + RLS isolation)
+  - `@ddr/web` (`4/4`)
+  - `@ddr/mobile` (`7/7`)
+  - `@ddr/api` (`21/21` — includes `phase6-contracts.test.ts` `4/4` + `phase6-security.test.ts` `2/2` covering workstation role/college check, privileged device `pending_approval`, `mapDatabaseError`, and `workstationVerified` gate)
+- **Previous Run (Phase 5 — preserved below)**:
+
+### Previous Test Run (Phase 5)
 - **Date**: 2026-12-24 04:38 UTC
 - **Result**: **PASS** (`pnpm -r typecheck` `8/8`, `pnpm -r --if-present test` `41/41`, Wrangler Workers dry-run `953.20 KiB / gzip 170.39 KiB`, `apps/web` `next build` `22/22` static pages, Android Hermes export `3.2MB`)
 
