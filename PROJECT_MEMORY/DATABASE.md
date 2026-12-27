@@ -6,7 +6,10 @@
 - Connection strategy: Pooled URL (`DATABASE_URL` / Hyperdrive binding) for runtime Workers; direct URL (`DATABASE_DIRECT_URL`, port 5432) for migrations and seeds only.
 - Local verification engine: Embedded PostgreSQL (`@electric-sql/pglite@0.6.4`) — zero Docker/cloud required for automated tests.
 
-## Current Schema Status (Phase 6 — Stage 9)
+## Current Schema Status (Phase 6 — Stage 10 Verified)
+**No new migrations in Stage 10.** Full migration chain (`0000`–`0005` + rollbacks `0000`/`0004`/`0005`), all `SECURITY DEFINER` `SET search_path = public` guards, all 7 append-only `prevent_mutation()` triggers, and cross-role RLS isolation re-verified locally on PGlite (`57 tables, 21 enums, 57/57 RLS-enabled`). **Live Supabase NOT yet connected — ready for controlled staging integration.**
+
+### Previous Status (Phase 6 — Stage 9)
 **No new migrations required in Stage 9** — reused existing Phase 4–6 access, security, college, and append-only audit tables (`user_profiles`, `user_role_assignments`, `user_college_assignments`, `user_mobile_numbers`, `account_status_history`, `auth_sessions`, `device_registrations`, `accountant_workstations`, `mobile_number_change_requests`, `colleges`, `audit_logs`, `admin_action_history`, `user_activity_records`). Added `packages/db/src/repositories/administration-repository.ts` (`AdministrationRepository`, `AdministrationDomainError`, `redactAuditPayload`, `maskMobile`, `maskEmail`, `classifyAuditModule`, `classifyAuditOutcome`, `DB_SCHEMA_STATUS = "phase-6-stage-9-ready"`). No `system_settings` table added (documented as deferred schema gap). **57 tables, 21 enums, 57/57 RLS-enabled.**  
 **Live Supabase NOT yet connected** — migrations have NOT been applied to any remote Supabase database.
 

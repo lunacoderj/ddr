@@ -5,6 +5,34 @@ This file is append-only — do not rewrite or remove previous entries.
 
 ---
 
+## 2026-12-27 20:06
+
+### Task
+Phase 6 — Stage 10: Final Integration, End-to-End Verification & Security Hardening (local only).
+
+### Result
+Completed full cross-platform audit across auth/sessions, 5-role RBAC matrix, spoofing defenses, Workflows A–H, portal shells, public website, Android export, DB migrations (`0000`–`0005`, `57 tables / 21 enums / 57 RLS`), Worker bundle size, and clean `next start` runtime behavior. **Fixed 1 verified integration/security bug:** `apps/web/src/lib/auth-context.tsx` now re-validates `sessionStorage` tokens via `GET /api/v1/auth/me` on mount (with single atomic refresh rotation fallback & stale session clearing). **Diagnosed `next start` `app-paths-manifest.json` root cause:** running `next dev` overwrites `.next/` production manifests; clean `next build` → `next start` returns HTTP `200` on `18/18` web routes and `13/13` admin routes. **LOCAL ONLY — zero remote Supabase/Cloudflare connections, zero commits, zero pushes, ready for controlled staging integration.**
+
+### Files Created
+- `docs/phase-6-stage-10-inspection-report.md`
+- `docs/phase-6-stage-10-final-integration-report.md`
+- `apps/api/src/phase6-stage10-integration.test.ts`
+- `docs/design-audit/screenshots/phase6-stage10/*.png` (5 PNGs)
+
+### Files Modified
+- `apps/web/src/lib/auth-context.tsx` (live `/auth/me` mount re-validation + refresh fallback)
+- `PROJECT_MEMORY/{CHANGELOG,DATABASE,TEST_STATUS}.md`
+
+### Testing & Verification (Local Only)
+- `pnpm install --frozen-lockfile` — PASS (`0`, 11 workspace projects)
+- `pnpm -r typecheck` — PASS (`10/10` packages)
+- Sequential workspace tests — **`68/68` verified passing** (`--test-concurrency=1` on `@ddr/api`, zero OOM)
+- Builds — `@ddr/admin` (`33` routes), `@ddr/web` (`22/22`), `@ddr/api` (`tsc` + dry-run `1521.41 KiB / gzip: 241.62 KiB`), `@ddr/mobile` (`3.4MB` Hermes `.hbc`, cleaned)
+- Clean `next start` HTTP sweep — `WEB_ROUTES_OK=18/18`, `ADMIN_ROUTES_OK=13/13`
+- Live Chromium CDP — `S10_CDP_EXIT=0`, `CONSOLE_ERRORS=[]`, `PAGE_ERRORS=[]`, `18/18` checks `overflow: false`
+
+---
+
 ## 2026-12-27 19:10
 
 ### Task

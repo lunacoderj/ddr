@@ -74,13 +74,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [apiBaseUrl, isConfigured, session?.accessToken]);
 
+  // Re-validate stored session against the centralized backend on mount/reload
+  // (never trust stale sessionStorage user/role snapshots if revoked or suspended).
   useEffect(() => {
     const existing = readStoredSession();
-    if (existing) {
-      setSession(existing);
+    if (!existing) {
+      setIsLoading(false);
+      return;
     }
-    setIsLoading(false);
-  }, []);
+    if (!isConfigured) {
+      setSession(null);
+      writeStoredSession(null);
+      setIsLoading(false);
+      return;
+    }
+
+    let active = true;
+    const verifyClient = createApiClient({
+      baseUrl: apiBaseUrl,
+      getAuthToken: () => existing.accessToken,
+    });
+
+    (async () => {
+      try {
+        const meRes = await verifyClient.authMe();
+        if (!active) return;
+        const verified: StoredSession = { ...existing, user: meRes.data };
+        setSession(verified);
+        writeStoredSession(verified);
+      } catch {
+        // Attempt one atomic refresh rotation before forcing re-login
+        try {
+          const refreshRes = await verifyClient.authRefresh({
+            refreshToken: existing.refreshToken,
+          });
+          if (!active) return;
+          const rotated: StoredSession = {
+            accessToken: refreshRes.data.accessToken,
+            refreshToken: refreshRes.data.refreshToken,
+            expiresAtIso: refreshRes.data.expiresAtIso,
+            refreshExpiresAtIso: refreshRes.data.refreshExpiresAtIso,
+            user: refreshRes.data.user,
+          };
+          setSession(rotated);
+          writeStoredSession(rotated);
+        } catch {
+          if (!active) return;
+          setSession(null);
+          writeStoredSession(null);
+        }
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [apiBaseUrl, isConfigured]);
 
   const requestOtp = useCallback(
     async (input: RequestOtpInput) => {
