@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { ADMIN_NAV_ITEMS, findNavItemByPath, isSuperAdminRole } from "./navigation.ts";
 
 describe("apps/admin navigation & Super Admin role guard helpers", () => {
-  it("exposes all 12 required navigation items with first 10 modules implemented in Stage 8", () => {
+  it("exposes all 12 required navigation items with all 12 modules implemented in Stage 9", () => {
     assert.equal(ADMIN_NAV_ITEMS.length, 12);
     for (const id of [
       "dashboard",
@@ -16,12 +16,12 @@ describe("apps/admin navigation & Super Admin role guard helpers", () => {
       "attendance",
       "import",
       "import-history",
+      "administration",
+      "audit",
     ]) {
       const found = ADMIN_NAV_ITEMS.find((item) => item.id === id);
       assert.equal(found?.implemented, true, `${id} should be implemented`);
     }
-    const upcoming = ADMIN_NAV_ITEMS.slice(10);
-    assert.ok(upcoming.every((item) => item.implemented === false && Boolean(item.plannedStage)));
   });
 
   it("permits strictly super_admin role and denies all other roles", () => {

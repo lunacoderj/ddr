@@ -10,6 +10,8 @@ import { loggerMiddleware } from "./middleware/logger.ts";
 import { requestIdMiddleware, type RequestVariables } from "./middleware/request-id.ts";
 import { createAuthRouter } from "./routes/auth.ts";
 import { createAdminAcademicRouter } from "./routes/admin-academics.ts";
+import { createAdminAdministrationRouter } from "./routes/admin-administration.ts";
+import { createAdminAuditRouter } from "./routes/admin-audit.ts";
 import {
   createAdminAttendanceConfigRouter,
   createAdminFeesConfigRouter,
@@ -128,6 +130,8 @@ export function createApp(options: CreateAppOptions = {}) {
   app.route("/api/v1/admin/fees", createAdminFeesConfigRouter(databaseService));
   app.route("/api/v1/admin/attendance", createAdminAttendanceConfigRouter(databaseService));
   app.route("/api/v1/admin/imports", createAdminImportsRouter(databaseService));
+  app.route("/api/v1/admin/administration", createAdminAdministrationRouter(databaseService));
+  app.route("/api/v1/admin/audit", createAdminAuditRouter(databaseService));
 
   app.notFound((c) => errorResponse(c, 404, "NOT_FOUND", "Route not found."));
   app.onError((err, c) => handleApiError(err, c));

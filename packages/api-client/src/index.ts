@@ -3,7 +3,26 @@ import type {
   AcademicProgramRecord,
   AcademicYearRecord,
   AccountRecoveryRequestInput,
+  AccountStatus,
+  AccountStatusHistoryRecord,
+  AdminActionHistoryRecord,
+  AdminCollegeConfigItem,
+  AdminCollegeConfigUpdateInput,
   AdminDashboardSummary,
+  AdminDeviceDecisionInput,
+  AdminDeviceRecord,
+  AdminMobileChangeRecord,
+  AdminRevokeReasonInput,
+  AdminSessionRecord,
+  AdminUserDetail,
+  AdminUserStatusUpdateInput,
+  AdminUserSummary,
+  AdministrationOverview,
+  AuditEventDetail,
+  AuditEventSummary,
+  AuditModule,
+  AuditOutcome,
+  AuditOverviewStats,
   ApiErrorEnvelope,
   ApiSuccessEnvelope,
   AssignCourseTeacherInput,
@@ -61,6 +80,7 @@ import type {
   LeadershipProvisionPrincipalInput,
   MobileChangeRequestInput,
   PrincipalOverview,
+  ProcessMobileChangeInput,
   PublicCollege,
   PublicCourse,
   PublicEnquiryCreateInput,
@@ -107,6 +127,7 @@ import type {
   UpdateSubjectInput,
   UpdateSyllabusDocumentInput,
   UploadImportChunkInput,
+  UserRole,
   V1HealthData,
   VerifyOtpInput,
 } from "@ddr/contracts";
@@ -785,6 +806,135 @@ export function createApiClient(options: ApiClientOptions) {
       }
       return res.text();
     },
+
+    // Phase 6 Stage 9 — Administration & Centralized Audit History
+    adminGetAdministrationOverview: () =>
+      request<ApiSuccessEnvelope<AdministrationOverview>>("/api/v1/admin/administration/overview"),
+    adminListAdminUsers: (params?: {
+      search?: string;
+      role?: UserRole;
+      accountStatus?: AccountStatus;
+      collegeSlug?: CollegeSlug;
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: AdminUserSummary[]; total: number; page: number; limit: number; hasMore: boolean }>>(
+        `/api/v1/admin/administration/users${toQueryString(params)}`,
+      ),
+    adminGetAdminUserDetail: (userId: string) =>
+      request<ApiSuccessEnvelope<AdminUserDetail>>(
+        `/api/v1/admin/administration/users/${encodeURIComponent(userId)}`,
+      ),
+    adminUpdateAdminUserStatus: (userId: string, input: AdminUserStatusUpdateInput) =>
+      request<ApiSuccessEnvelope<{ userId: string; status: AccountStatus; revokedSessions: number }>>(
+        `/api/v1/admin/administration/users/${encodeURIComponent(userId)}/status`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminListSessions: (params?: {
+      search?: string;
+      role?: UserRole;
+      status?: "active" | "revoked" | "expired" | "all";
+      userId?: string;
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: AdminSessionRecord[]; total: number; page: number; limit: number; hasMore: boolean }>>(
+        `/api/v1/admin/administration/sessions${toQueryString(params)}`,
+      ),
+    adminRevokeSession: (sessionId: string, input: AdminRevokeReasonInput) =>
+      request<ApiSuccessEnvelope<{ sessionId: string; userId: string }>>(
+        `/api/v1/admin/administration/sessions/${encodeURIComponent(sessionId)}/revoke`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminRevokeAllSessionsForUser: (userId: string, input: AdminRevokeReasonInput) =>
+      request<ApiSuccessEnvelope<{ userId: string; revokedSessions: number }>>(
+        `/api/v1/admin/administration/users/${encodeURIComponent(userId)}/sessions/revoke`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminListDevices: (params?: {
+      search?: string;
+      status?: "active" | "pending_approval" | "revoked" | "all";
+      role?: UserRole;
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: AdminDeviceRecord[]; total: number; page: number; limit: number; hasMore: boolean }>>(
+        `/api/v1/admin/administration/devices${toQueryString(params)}`,
+      ),
+    adminDecideDevice: (deviceId: string, input: AdminDeviceDecisionInput) =>
+      request<ApiSuccessEnvelope<{ deviceId: string; status: "active" | "revoked"; revokedSessions: number }>>(
+        `/api/v1/admin/administration/devices/${encodeURIComponent(deviceId)}/status`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminListMobileChanges: (params?: {
+      search?: string;
+      status?: "requested" | "approved" | "rejected" | "completed" | "all";
+      userId?: string;
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: AdminMobileChangeRecord[]; total: number; page: number; limit: number; hasMore: boolean }>>(
+        `/api/v1/admin/administration/mobile-change-requests${toQueryString(params)}`,
+      ),
+    adminProcessMobileChange: (requestId: string, input: ProcessMobileChangeInput) =>
+      request<ApiSuccessEnvelope<{ requestId: string; status: "approved" | "rejected" | "completed"; revokedSessions: number }>>(
+        `/api/v1/admin/administration/mobile-change-requests/${encodeURIComponent(requestId)}/process`,
+        { method: "POST", body: JSON.stringify(input) },
+      ),
+    adminListCollegeConfigs: () =>
+      request<ApiSuccessEnvelope<AdminCollegeConfigItem[]>>("/api/v1/admin/administration/colleges"),
+    adminUpdateCollegeConfig: (collegeSlug: CollegeSlug, input: AdminCollegeConfigUpdateInput) =>
+      request<ApiSuccessEnvelope<AdminCollegeConfigItem>>(
+        `/api/v1/admin/administration/colleges/${encodeURIComponent(collegeSlug)}`,
+        { method: "PATCH", body: JSON.stringify(input) },
+      ),
+
+    adminGetAuditOverview: () =>
+      request<ApiSuccessEnvelope<AuditOverviewStats>>("/api/v1/admin/audit/overview"),
+    adminListAuditEvents: (params?: {
+      search?: string;
+      module?: AuditModule;
+      action?: string;
+      entityType?: string;
+      actorUserId?: string;
+      actorRole?: UserRole;
+      collegeSlug?: CollegeSlug;
+      outcome?: AuditOutcome;
+      fromDate?: string;
+      toDate?: string;
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: AuditEventSummary[]; total: number; page: number; limit: number; hasMore: boolean }>>(
+        `/api/v1/admin/audit/events${toQueryString(params)}`,
+      ),
+    adminGetAuditEventDetail: (id: string) =>
+      request<ApiSuccessEnvelope<AuditEventDetail>>(
+        `/api/v1/admin/audit/events/${encodeURIComponent(id)}`,
+      ),
+    adminListAdminActionHistory: (params?: {
+      search?: string;
+      actionType?: string;
+      collegeSlug?: CollegeSlug;
+      fromDate?: string;
+      toDate?: string;
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: AdminActionHistoryRecord[]; total: number; page: number; limit: number; hasMore: boolean }>>(
+        `/api/v1/admin/audit/admin-actions${toQueryString(params)}`,
+      ),
+    adminListAccountStatusHistory: (params?: {
+      search?: string;
+      newStatus?: AccountStatus;
+      fromDate?: string;
+      toDate?: string;
+      page?: number;
+      limit?: number;
+    }) =>
+      request<ApiSuccessEnvelope<{ items: AccountStatusHistoryRecord[]; total: number; page: number; limit: number; hasMore: boolean }>>(
+        `/api/v1/admin/audit/status-history${toQueryString(params)}`,
+      ),
 
     request,
   };

@@ -1,4 +1,4 @@
-export const DB_SCHEMA_STATUS = "phase-6-stage-8-ready" as const;
+export const DB_SCHEMA_STATUS = "phase-6-stage-9-ready" as const;
 
 export * from "./schema/index.ts";
 export { createDb, type DdrDatabase, type DdrDbHandle } from "./client.ts";
@@ -7,6 +7,17 @@ export {
   createDrizzleAcademicRepository,
   type AcademicRepository,
 } from "./repositories/academic-repository.ts";
+export {
+  AdministrationDomainError,
+  classifyAuditModule,
+  classifyAuditOutcome,
+  createDrizzleAdministrationRepository,
+  maskEmail,
+  maskMobile,
+  redactAuditPayload,
+  type AdministrationRepository,
+  type RuntimePostureInfo,
+} from "./repositories/administration-repository.ts";
 export {
   createDrizzleAdminRepository,
   type AdminRepository,

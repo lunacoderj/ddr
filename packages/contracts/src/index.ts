@@ -1,5 +1,6 @@
 export * from "./academics.ts";
 export * from "./admin.ts";
+export * from "./administration.ts";
 export * from "./api.ts";
 export * from "./auth.ts";
 export * from "./config-modules.ts";

@@ -1,2 +1,5 @@
-import { UpcomingStageView } from "@/components/UpcomingStageView";
-export default function AuditHistoryPage() { return <UpcomingStageView path="/audit-history" />; }
+import { AuditHistoryView } from "@/components/audit/AuditHistoryView";
+
+export default function AuditHistoryPage() {
+  return <AuditHistoryView />;
+}

@@ -29,6 +29,13 @@ const STATUS_BADGE_CLASSES: Record<string, string> = {
   invalid: "bg-error-container text-on-error-container",
   duplicate: "bg-warning-container text-on-warning-container",
   imported: "bg-success-container text-on-success-container",
+  pending_approval: "bg-warning-container text-on-warning-container",
+  revoked: "bg-error-container text-on-error-container",
+  expired: "bg-surface-container-high text-on-surface-variant",
+  success: "bg-success-container text-on-success-container",
+  failure: "bg-error-container text-on-error-container",
+  info: "bg-info-container text-on-info-container",
+  published: "bg-success-container text-on-success-container",
 };
 
 export function StatusBadge({ status }: { status: string | null | undefined }) {

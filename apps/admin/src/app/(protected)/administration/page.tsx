@@ -1,2 +1,5 @@
-import { UpcomingStageView } from "@/components/UpcomingStageView";
-export default function AdministrationPage() { return <UpcomingStageView path="/administration" />; }
+import { AdministrationView } from "@/components/administration/AdministrationView";
+
+export default function AdministrationPage() {
+  return <AdministrationView />;
+}

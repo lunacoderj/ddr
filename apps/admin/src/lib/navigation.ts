@@ -110,18 +110,16 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Administration",
     href: "/administration",
     icon: "administration",
-    implemented: false,
-    plannedStage: "Phase 6 — Stage 9",
-    description: "Account activation, session revocation, device approvals, and mobile-number change requests.",
+    implemented: true,
+    description: "Account governance, active sessions, device approvals, mobile-change requests, college settings, and runtime posture.",
   },
   {
     id: "audit",
     label: "Audit History",
     href: "/audit-history",
     icon: "audit",
-    implemented: false,
-    plannedStage: "Phase 6 — Stage 9",
-    description: "Append-only security audit logs, administrative actions, and status history.",
+    implemented: true,
+    description: "Append-only centralized security audit logs, administrative actions, and account status history.",
   },
 ];
 

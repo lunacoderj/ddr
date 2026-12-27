@@ -6,7 +6,11 @@
 - Connection strategy: Pooled URL (`DATABASE_URL` / Hyperdrive binding) for runtime Workers; direct URL (`DATABASE_DIRECT_URL`, port 5432) for migrations and seeds only.
 - Local verification engine: Embedded PostgreSQL (`@electric-sql/pglite@0.6.4`) — zero Docker/cloud required for automated tests.
 
-## Current Schema Status (Phase 6 — Stage 7)
+## Current Schema Status (Phase 6 — Stage 9)
+**No new migrations required in Stage 9** — reused existing Phase 4–6 access, security, college, and append-only audit tables (`user_profiles`, `user_role_assignments`, `user_college_assignments`, `user_mobile_numbers`, `account_status_history`, `auth_sessions`, `device_registrations`, `accountant_workstations`, `mobile_number_change_requests`, `colleges`, `audit_logs`, `admin_action_history`, `user_activity_records`). Added `packages/db/src/repositories/administration-repository.ts` (`AdministrationRepository`, `AdministrationDomainError`, `redactAuditPayload`, `maskMobile`, `maskEmail`, `classifyAuditModule`, `classifyAuditOutcome`, `DB_SCHEMA_STATUS = "phase-6-stage-9-ready"`). No `system_settings` table added (documented as deferred schema gap). **57 tables, 21 enums, 57/57 RLS-enabled.**  
+**Live Supabase NOT yet connected** — migrations have NOT been applied to any remote Supabase database.
+
+### Previous Status (Phase 6 — Stage 7)
 **Migration `0005_phase6_fee_attendance_config.sql` added (+ standalone `rollback/0005_phase6_rollback.sql`).** Added `public.fee_structure_installments` (reusable installment schedule templates distinct from per-student `public.fee_installments`), additive metadata/status columns on `fee_structures`, `fee_components` (+ case-insensitive unique label index), `fine_penalty_policies`, and reused `attendance_policies` (zero duplicate attendance policy table). Added `packages/db/src/repositories/config-repository.ts` (`ConfigRepository`, `ConfigDomainError`, `DB_SCHEMA_STATUS = "phase-6-stage-7-ready"`). **57 tables, 21 enums, 57/57 RLS-enabled.**  
 **Live Supabase NOT yet connected** — migrations have NOT been applied to any remote Supabase database.
 

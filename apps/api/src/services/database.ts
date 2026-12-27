@@ -1,5 +1,6 @@
 import {
   AcademicDomainError,
+  AdministrationDomainError,
   ConfigDomainError,
   FacultyDomainError,
   ImportDomainError,
@@ -8,6 +9,7 @@ import {
   createDb,
   createDrizzleAcademicRepository,
   createDrizzleAdminRepository,
+  createDrizzleAdministrationRepository,
   createDrizzleAuthRepository,
   createDrizzleConfigRepository,
   createDrizzleFacultyRepository,
@@ -18,6 +20,7 @@ import {
   createDrizzleStudentRepository,
   type AcademicRepository,
   type AdminRepository,
+  type AdministrationRepository,
   type AuthRepository,
   type ConfigRepository,
   type FacultyRepository,
@@ -36,6 +39,7 @@ export interface RepositoryBundle {
   authRepo: AuthRepository;
   rbacRepo: RbacRepository;
   adminRepo: AdminRepository;
+  administrationRepo: AdministrationRepository;
   academicRepo: AcademicRepository;
   studentRepo: StudentRepository;
   facultyRepo: FacultyRepository;
@@ -58,6 +62,7 @@ export interface InjectedRepositories {
   authRepo?: AuthRepository;
   rbacRepo?: RbacRepository;
   adminRepo?: AdminRepository;
+  administrationRepo?: AdministrationRepository;
   academicRepo?: AcademicRepository;
   studentRepo?: StudentRepository;
   facultyRepo?: FacultyRepository;
@@ -91,6 +96,9 @@ export function createDatabaseService(
     const adminRepo = isRepo
       ? undefined
       : (injected as InjectedRepositories).adminRepo;
+    const administrationRepo = isRepo
+      ? undefined
+      : (injected as InjectedRepositories).administrationRepo;
     const academicRepo = isRepo
       ? undefined
       : (injected as InjectedRepositories).academicRepo;
@@ -121,6 +129,7 @@ export function createDatabaseService(
               authRepo: authRepo as AuthRepository,
               rbacRepo: rbacRepo as RbacRepository,
               adminRepo: adminRepo as AdminRepository,
+              administrationRepo: administrationRepo as AdministrationRepository,
               academicRepo: academicRepo as AcademicRepository,
               studentRepo: studentRepo as StudentRepository,
               facultyRepo: facultyRepo as FacultyRepository,
@@ -155,6 +164,7 @@ export function createDatabaseService(
         const authRepo = createDrizzleAuthRepository(handle.db);
         const rbacRepo = createDrizzleRbacRepository(handle.db);
         const adminRepo = createDrizzleAdminRepository(handle.db);
+        const administrationRepo = createDrizzleAdministrationRepository(handle.db);
         const academicRepo = createDrizzleAcademicRepository(handle.db);
         const studentRepo = createDrizzleStudentRepository(handle.db);
         const facultyRepo = createDrizzleFacultyRepository(handle.db);
@@ -164,7 +174,7 @@ export function createDatabaseService(
         return {
           status: "connected",
           repository: publicRepo,
-          repos: { publicRepo, authRepo, rbacRepo, adminRepo, academicRepo, studentRepo, facultyRepo, leadershipRepo, configRepo, importRepo },
+          repos: { publicRepo, authRepo, rbacRepo, adminRepo, administrationRepo, academicRepo, studentRepo, facultyRepo, leadershipRepo, configRepo, importRepo },
           close: handle.close,
         };
       } catch {
@@ -215,6 +225,13 @@ export function mapDatabaseError(err: unknown): ApiError | null {
     if (err.code === "CONFLICT" || err.code === "HAS_DEPENDENTS") {
       return new ApiError(409, "CONFLICT", err.message);
     }
+    return new ApiError(400, "VALIDATION_ERROR", err.message);
+  }
+
+  if (err instanceof AdministrationDomainError) {
+    if (err.code === "NOT_FOUND") return new ApiError(404, "NOT_FOUND", err.message);
+    if (err.code === "CONFLICT") return new ApiError(409, "CONFLICT", err.message);
+    if (err.code === "FORBIDDEN") return new ApiError(403, "FORBIDDEN", err.message);
     return new ApiError(400, "VALIDATION_ERROR", err.message);
   }
 
