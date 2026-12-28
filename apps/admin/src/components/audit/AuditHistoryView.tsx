@@ -69,7 +69,7 @@ const ROLE_OPTIONS: readonly UserRole[] = [
   "super_admin",
   "principal",
   "accountant",
-  "faculty",
+  "attendant",
   "student",
 ];
 

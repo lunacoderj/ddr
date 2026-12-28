@@ -9,11 +9,12 @@ import {
   type PublicFacultyMember,
   type PublicNotice,
 } from "@ddr/contracts";
+import { createApiClient } from "@ddr/api-client";
 import { Search, X } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CollegeBadge } from "./CollegeBadge";
-import { ElevatedCard, SoftInput } from "./SoftUi";
+import { ElevatedCard, SoftInput, SoftSelect } from "./SoftUi";
 import { EmptyState } from "./StatusState";
 
 function CollegeFilterBar({
@@ -146,31 +147,232 @@ export function CoursesExplorer({ courses }: { courses: PublicCourse[] }) {
 export function FacultyExplorer({ faculty }: { faculty: PublicFacultyMember[] }) {
   const [selected, setSelected] = useState<CollegeSlug | "all">("all");
   const [query, setQuery] = useState("");
+  const [courseId, setCourseId] = useState("");
+  const [academicYearId, setAcademicYearId] = useState("");
+  const [subjectId, setSubjectId] = useState("");
+  const [liveItems, setLiveItems] = useState<PublicFacultyMember[] | null>(null);
+  const [filterOpts, setFilterOpts] = useState<{
+    courses: Array<{ id: string; title: string; collegeSlug: CollegeSlug }>;
+    academicYears: Array<{ id: string; label: string }>;
+    subjects: Array<{ id: string; title: string; code: string; courseId: string }>;
+  }>({ courses: [], academicYears: [], subjects: [] });
+
+  const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "";
+
+  useEffect(() => {
+    if (!apiBaseUrl) return;
+    const client = createApiClient({ baseUrl: apiBaseUrl });
+    let cancelled = false;
+    void client
+      .publicFacultyFilterOptions(selected === "all" ? undefined : selected)
+      .then((res) => {
+        if (!cancelled) setFilterOpts(res.data);
+      })
+      .catch(() => {
+        // Leave empty options honestly if backend unreachable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBaseUrl, selected]);
+
+  useEffect(() => {
+    if (!apiBaseUrl) return;
+    const client = createApiClient({ baseUrl: apiBaseUrl });
+    let cancelled = false;
+    void client
+      .publicFaculty({
+        collegeSlug: selected === "all" ? undefined : selected,
+        courseId: courseId || undefined,
+        academicYearId: academicYearId || undefined,
+        subjectId: subjectId || undefined,
+        search: query.trim() || undefined,
+        limit: 48,
+      })
+      .then((res) => {
+        if (!cancelled) setLiveItems(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setLiveItems(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBaseUrl, selected, courseId, academicYearId, subjectId, query]);
+
+  const sourceList = liveItems ?? faculty;
 
   const filtered = useMemo(() => {
+    if (liveItems !== null) return liveItems;
     const q = query.trim().toLowerCase();
-    return faculty.filter((f) => {
+    return sourceList.filter((f) => {
       if (selected !== "all" && f.collegeSlug !== selected) return false;
+      if (courseId && !f.courses.some((c) => c.id === courseId)) return false;
+      if (academicYearId && !f.academicYears.some((y) => y.id === academicYearId)) return false;
+      if (subjectId && !f.subjects.some((s) => s.id === subjectId)) return false;
       if (!q) return true;
-      return f.fullName.toLowerCase().includes(q) || f.designation.toLowerCase().includes(q);
+      return (
+        f.fullName.toLowerCase().includes(q) ||
+        f.designation.toLowerCase().includes(q) ||
+        (f.qualification ?? "").toLowerCase().includes(q) ||
+        (f.department ?? "").toLowerCase().includes(q)
+      );
     });
-  }, [faculty, selected, query]);
+  }, [liveItems, sourceList, selected, courseId, academicYearId, subjectId, query]);
 
   return (
     <div>
-      <CollegeFilterBar selected={selected} onSelect={setSelected} query={query} onQuery={setQuery} placeholder="Search faculty profiles…" />
+      <CollegeFilterBar
+        selected={selected}
+        onSelect={(next) => {
+          setSelected(next);
+          setCourseId("");
+          setSubjectId("");
+        }}
+        query={query}
+        onQuery={setQuery}
+        placeholder="Search faculty profiles by name, designation, department, or qualification…"
+      />
+
+      {filterOpts.courses.length > 0 ||
+      filterOpts.academicYears.length > 0 ||
+      filterOpts.subjects.length > 0 ? (
+        <div className="soft-card mb-6 grid gap-3 rounded-[20px] p-4 sm:grid-cols-3">
+          <SoftSelect
+            aria-label="Filter by course"
+            value={courseId}
+            onChange={(e) => {
+              setCourseId(e.target.value);
+              setSubjectId("");
+            }}
+          >
+            <option value="">All Courses</option>
+            {filterOpts.courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </SoftSelect>
+          <SoftSelect
+            aria-label="Filter by academic year"
+            value={academicYearId}
+            onChange={(e) => setAcademicYearId(e.target.value)}
+          >
+            <option value="">All Academic Years</option>
+            {filterOpts.academicYears.map((y) => (
+              <option key={y.id} value={y.id}>
+                {y.label}
+              </option>
+            ))}
+          </SoftSelect>
+          <SoftSelect
+            aria-label="Filter by subject"
+            value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)}
+          >
+            <option value="">All Subjects</option>
+            {filterOpts.subjects
+              .filter((s) => !courseId || s.courseId === courseId)
+              .map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title} ({s.code})
+                </option>
+              ))}
+          </SoftSelect>
+        </div>
+      ) : null}
+
       {filtered.length === 0 ? (
         <EmptyState
           title="Faculty directory is awaiting official publication"
-          description="Only verified, approved faculty profiles will be displayed here. No placeholder or invented names are shown."
+          description="Only verified, approved academic faculty profiles are shown here. No login is required to browse faculty information, and no placeholder names are displayed."
         />
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((member) => (
-            <ElevatedCard key={member.id} interactive>
-              <CollegeBadge slug={member.collegeSlug} />
-              <h2 className="mt-3 text-lg font-bold text-on-surface">{member.fullName}</h2>
-              <p className="text-sm font-medium text-on-surface-variant">{member.designation}</p>
+            <ElevatedCard key={member.id} interactive className="flex flex-col gap-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <CollegeBadge slug={member.collegeSlug} />
+                {member.gender ? (
+                  <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-semibold text-on-surface-variant">
+                    {member.gender}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-3">
+                {member.photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={member.photoUrl}
+                    alt={member.fullName}
+                    className="h-14 w-14 rounded-2xl object-cover"
+                  />
+                ) : null}
+                <div>
+                  <h2 className="text-lg font-bold text-on-surface">{member.fullName}</h2>
+                  <p className="text-sm font-medium text-on-surface-variant">{member.designation}</p>
+                </div>
+              </div>
+              <dl className="space-y-1 text-xs text-on-surface-variant">
+                {member.department ? (
+                  <div>
+                    <dt className="inline font-semibold text-on-surface">Department: </dt>
+                    <dd className="inline">{member.department}</dd>
+                  </div>
+                ) : null}
+                {member.qualification ? (
+                  <div>
+                    <dt className="inline font-semibold text-on-surface">Qualification: </dt>
+                    <dd className="inline">{member.qualification}</dd>
+                  </div>
+                ) : null}
+                {member.teachingExperienceYears !== null ? (
+                  <div>
+                    <dt className="inline font-semibold text-on-surface">Experience: </dt>
+                    <dd className="inline">
+                      {member.teachingExperienceYears} year
+                      {member.teachingExperienceYears === 1 ? "" : "s"}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+              {member.experienceSummary ? (
+                <p className="text-xs leading-5 text-on-surface-variant">
+                  {member.experienceSummary}
+                </p>
+              ) : null}
+              {member.courses.length > 0 ? (
+                <p className="text-[11px] text-on-surface-variant">
+                  <span className="font-semibold text-on-surface">Courses:</span>{" "}
+                  {member.courses.map((c) => c.title).join(", ")}
+                </p>
+              ) : null}
+              {member.academicYears.length > 0 ? (
+                <p className="text-[11px] text-on-surface-variant">
+                  <span className="font-semibold text-on-surface">Academic Years:</span>{" "}
+                  {member.academicYears.map((y) => y.label).join(", ")}
+                </p>
+              ) : null}
+              {member.subjects.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {member.subjects.map((s) => (
+                    <span
+                      key={s.id}
+                      className="rounded-full bg-accent-container/60 px-2.5 py-0.5 text-[11px] font-semibold text-on-accent-container"
+                    >
+                      {s.title}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              {member.classTeacherSections.length > 0 ? (
+                <p className="text-[11px] text-on-surface-variant">
+                  <span className="font-semibold text-on-surface">Class Teacher:</span>{" "}
+                  {member.classTeacherSections
+                    .map((ct) => `${ct.className} (${ct.sectionLabel})`)
+                    .join(", ")}
+                </p>
+              ) : null}
             </ElevatedCard>
           ))}
         </div>

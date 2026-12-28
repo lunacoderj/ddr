@@ -45,6 +45,8 @@ describe("Phase 0 env safety guards", () => {
           UPSTASH_REDIS_REST_TOKEN: "placeholder-token",
           OTP_PROVIDER: "dlt_sms",
           EMAIL_PROVIDER: "resend",
+          EMAIL_API_KEY: "placeholder-resend-key",
+          EMAIL_FROM: "noreply@example.invalid",
           PAYMENT_PROVIDER: "razorpay_live",
           RAZORPAY_KEY_ID: "rzp_test_12345",
           RAZORPAY_KEY_SECRET: "secret",
@@ -156,10 +158,32 @@ describe("Phase 0 Hono routes", () => {
         UPSTASH_REDIS_REST_TOKEN: "placeholder",
         OTP_PROVIDER: "dlt_sms",
         EMAIL_PROVIDER: "resend",
+        EMAIL_API_KEY: "placeholder-resend-key",
+        EMAIL_FROM: "noreply@example.invalid",
         PAYMENT_PROVIDER: "unconfigured",
         MEDIA_BUCKET: {},
       } as never,
     );
     assert.equal(prodRes.status, 404);
+
+    // Production with resend missing EMAIL_API_KEY / EMAIL_FROM must fail closed (500, never silent fallback)
+    const missingEmailRes = await app.request(
+      "/api/v1/meta/adapters",
+      {},
+      {
+        APP_ENV: "production",
+        NODE_ENV: "production",
+        STORAGE_PROVIDER: "r2",
+        CACHE_PROVIDER: "upstash",
+        RATE_LIMIT_PROVIDER: "upstash",
+        UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+        UPSTASH_REDIS_REST_TOKEN: "placeholder",
+        OTP_PROVIDER: "dlt_sms",
+        EMAIL_PROVIDER: "resend",
+        PAYMENT_PROVIDER: "unconfigured",
+        MEDIA_BUCKET: {},
+      } as never,
+    );
+    assert.equal(missingEmailRes.status, 500);
   });
 });

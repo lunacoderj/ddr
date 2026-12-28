@@ -4,9 +4,7 @@ import { ApiClientError, createApiClient } from "@ddr/api-client";
 import type {
   AuthSessionUser,
   AuthTokenResponse,
-  RequestOtpInput,
-  RequestOtpResponse,
-  VerifyOtpInput,
+  PasswordLoginInput,
 } from "@ddr/contracts";
 import {
   createContext,
@@ -57,14 +55,8 @@ interface AdminAuthContextValue {
   publicWebUrl: string;
   isConfigured: boolean;
   deniedMessage: string | null;
-  requestOtp: (
-    input: RequestOtpInput,
-  ) => Promise<
-    | { ok: true; data: RequestOtpResponse }
-    | { ok: false; error: string; fieldErrors?: Record<string, string> }
-  >;
-  verifyOtp: (
-    input: VerifyOtpInput,
+  loginWithPassword: (
+    input: PasswordLoginInput,
   ) => Promise<
     | { ok: true; data: AuthTokenResponse }
     | { ok: false; error: string; fieldErrors?: Record<string, string> }
@@ -201,8 +193,8 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     };
   }, [apiBaseUrl, isConfigured]);
 
-  const requestOtp = useCallback(
-    async (input: RequestOtpInput) => {
+  const loginWithPassword = useCallback(
+    async (input: PasswordLoginInput) => {
       if (!client) {
         return {
           ok: false as const,
@@ -211,28 +203,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         };
       }
       try {
-        const res = await client.authRequestOtp(input);
-        return { ok: true as const, data: res.data };
-      } catch (err) {
-        if (err instanceof ApiClientError) {
-          return { ok: false as const, error: err.message, fieldErrors: err.fieldErrors };
-        }
-        return { ok: false as const, error: "Unable to reach the authentication service." };
-      }
-    },
-    [client],
-  );
-
-  const verifyOtp = useCallback(
-    async (input: VerifyOtpInput) => {
-      if (!client) {
-        return {
-          ok: false as const,
-          error: "Authentication backend is not configured.",
-        };
-      }
-      try {
-        const res = await client.authVerifyOtp({ ...input, platform: "web" });
+        const res = await client.authV2Login({ ...input, platform: "web" });
         const next: StoredSession = {
           accessToken: res.data.accessToken,
           refreshToken: res.data.refreshToken,
@@ -240,15 +211,27 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
           refreshExpiresAtIso: res.data.refreshExpiresAtIso,
           user: res.data.user,
         };
-        setSession(next);
-        writeStoredSession(next);
         if (!isSuperAdminRole(res.data.user.roles)) {
+          // Immediately revoke non-Super Admin session issued via the Admin Console login
+          const tmpClient = createApiClient({
+            baseUrl: apiBaseUrl,
+            getAuthToken: () => res.data.accessToken,
+          });
+          await tmpClient.authLogout().catch(() => {});
+          writeStoredSession(null);
+          setSession(null);
           setDeniedMessage(
             "This workspace is restricted exclusively to authorized Super Admin accounts.",
           );
           setStatus("denied");
-          return { ok: true as const, data: res.data };
+          return {
+            ok: false as const,
+            error:
+              "Access denied: this console is restricted exclusively to authorized Super Admin accounts.",
+          };
         }
+        setSession(next);
+        writeStoredSession(next);
         setDeniedMessage(null);
         setStatus("authorized");
         return { ok: true as const, data: res.data };
@@ -256,10 +239,10 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         if (err instanceof ApiClientError) {
           return { ok: false as const, error: err.message, fieldErrors: err.fieldErrors };
         }
-        return { ok: false as const, error: "Unable to verify OTP right now." };
+        return { ok: false as const, error: "Unable to sign in right now." };
       }
     },
-    [client],
+    [apiBaseUrl, client],
   );
 
   const refreshSession = useCallback(async () => {
@@ -314,8 +297,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         publicWebUrl,
         isConfigured,
         deniedMessage,
-        requestOtp,
-        verifyOtp,
+        loginWithPassword,
         refreshSession,
         logout,
         getApiClient,

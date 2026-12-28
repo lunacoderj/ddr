@@ -6,6 +6,10 @@ import {
   type CollegeSlug,
   type PublicCollege,
   type PublicCourse,
+  type PublicDynamicCollegeDetail,
+  type PublicDynamicCollegeSummary,
+  type PublicDynamicCourseDetail,
+  type PublicDynamicCourseSummary,
   type PublicEvent,
   type PublicFacility,
   type PublicFacultyMember,
@@ -121,6 +125,47 @@ export function createPublicApi(config: MobileConfig = mobileConfig) {
 
     async fetchGallery(collegeSlug?: CollegeSlug): Promise<PublicGalleryItem[]> {
       return getPublicGallery(collegeSlug);
+    },
+
+    // Dynamic Academic Content Management (Migration 0010)
+    async fetchDynamicColleges(): Promise<PublicDynamicCollegeSummary[] | null> {
+      if (!client) return null;
+      try {
+        const res = await client.listPublicDynamicColleges();
+        return res.data;
+      } catch {
+        return null;
+      }
+    },
+
+    async fetchDynamicCollegeDetail(slug: string): Promise<PublicDynamicCollegeDetail | null> {
+      if (!client) return null;
+      try {
+        const res = await client.getPublicDynamicCollegeDetail(slug);
+        return res.data;
+      } catch {
+        return null;
+      }
+    },
+
+    async fetchDynamicCourses(collegeSlug?: string): Promise<PublicDynamicCourseSummary[] | null> {
+      if (!client) return null;
+      try {
+        const res = await client.listPublicDynamicCourses(collegeSlug);
+        return res.data;
+      } catch {
+        return null;
+      }
+    },
+
+    async fetchDynamicCourseDetail(slug: string): Promise<PublicDynamicCourseDetail | null> {
+      if (!client) return null;
+      try {
+        const res = await client.getPublicDynamicCourseDetail(slug);
+        return res.data;
+      } catch {
+        return null;
+      }
     },
 
     async checkBackendHealth(): Promise<{ reachable: boolean; checkedBackend: boolean }> {

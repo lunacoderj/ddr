@@ -6,6 +6,30 @@ import pg from "pg";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationsDir = path.resolve(__dirname, "../migrations");
 
+export const MIGRATION_TRACKING_TABLE_SQL = `
+  CREATE TABLE IF NOT EXISTS public.__ddr_schema_migrations (
+    filename text PRIMARY KEY,
+    applied_at timestamptz NOT NULL DEFAULT now()
+  );
+`;
+
+/**
+ * Idempotently hardens public.__ddr_schema_migrations so Supabase PostgREST roles
+ * (`anon`, `authenticated`) cannot read or mutate applied migration history.
+ * Direct CLI connections (table owner / migration role) retain full access.
+ */
+export const MIGRATION_TRACKING_SECURITY_SQL = `
+  ALTER TABLE public.__ddr_schema_migrations ENABLE ROW LEVEL SECURITY;
+  DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+      REVOKE ALL ON TABLE public.__ddr_schema_migrations FROM anon;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+      REVOKE ALL ON TABLE public.__ddr_schema_migrations FROM authenticated;
+    END IF;
+  END $$;
+`;
+
 async function main() {
   const url = process.env.DATABASE_DIRECT_URL;
   if (!url || !url.trim()) {
@@ -21,12 +45,8 @@ async function main() {
   await client.connect();
 
   try {
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS public.__ddr_schema_migrations (
-        filename text PRIMARY KEY,
-        applied_at timestamptz NOT NULL DEFAULT now()
-      );
-    `);
+    await client.query(MIGRATION_TRACKING_TABLE_SQL);
+    await client.query(MIGRATION_TRACKING_SECURITY_SQL);
 
     const appliedRes = await client.query<{ filename: string }>(
       "SELECT filename FROM public.__ddr_schema_migrations ORDER BY filename ASC",
@@ -79,7 +99,13 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exit(1);
-});
+const isMainModule =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]!) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMainModule) {
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  });
+}

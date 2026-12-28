@@ -49,8 +49,35 @@ export function CoursesScreen({ initialCollege }: { initialCollege?: string }) {
     else setLoading(true);
     setError(null);
     try {
-      const data = await publicApi.fetchCourses();
-      setCourses(data);
+      const dyn = await publicApi.fetchDynamicCourses();
+      if (dyn !== null) {
+        setCourses(
+          dyn.map((c) => ({
+            id: c.id,
+            collegeSlug: (c.collegeSlug === "paramedical" ||
+            c.collegeSlug === "nursing" ||
+            c.collegeSlug === "physiotherapy"
+              ? c.collegeSlug
+              : "paramedical") as CollegeSlug,
+            slug: c.slug,
+            title: c.title,
+            level: c.level,
+            durationText:
+              c.durationText ??
+              (c.durationValue && c.durationUnit
+                ? `${c.durationValue} ${c.durationUnit}`
+                : null),
+            intakeText: null,
+            eligibilityText: c.eligibilityText,
+            summary: c.summary,
+            syllabusHighlights: [],
+            isPublished: true,
+          })),
+        );
+      } else {
+        const data = await publicApi.fetchCourses();
+        setCourses(data);
+      }
     } catch {
       setError("Unable to load courses right now. Please try again.");
     } finally {

@@ -21,6 +21,48 @@ CORS_ALLOWED_ORIGINS = "http://localhost:3000,http://localhost:3001"
 # binding = "MEDIA_BUCKET"
 # bucket_name = "ddr-media-dev"
 
+# Isolated Staging environment (NO secrets here — set secrets via `wrangler secret put --env staging`).
+# Do NOT deploy production until explicit Phase 11 approval.
+[env.staging]
+name = "ddr-group-api-staging"
+
+[env.staging.vars]
+APP_ENV = "staging"
+APP_VERSION = "0.1.0"
+STORAGE_PROVIDER = "r2"
+CACHE_PROVIDER = "upstash"
+RATE_LIMIT_PROVIDER = "upstash"
+# Legacy SMS OTP simulator is strictly forbidden in staging/production.
+# Auth V2 uses Firebase Auth + Resend Email OTP; DLT SMS remains unconfigured until Phase 9/11.
+OTP_PROVIDER = "dlt_sms"
+EMAIL_PROVIDER = "resend"
+PAYMENT_PROVIDER = "razorpay_test"
+# NOT DEPLOYABLE PLACEHOLDER — replace with exact staging web & admin origins before deploy:
+CORS_ALLOWED_ORIGINS = "https://staging-web.example.invalid,https://staging-admin.example.invalid"
+
+# REQUIRED BEFORE STAGING TRAFFIC — resolveStorage() fails closed if MEDIA_BUCKET is missing.
+# Uncomment after provisioning the isolated private staging R2 bucket (do not enable public access):
+# [[env.staging.r2_buckets]]
+# binding = "MEDIA_BUCKET"
+# bucket_name = "ddr-media-staging"
+#
+# OPTIONAL / DEFERRED — Hyperdrive connection pooling (currently uses DATABASE_URL via pg.Pool max: 5):
+# [[env.staging.hyperdrive]]
+# binding = "HYPERDRIVE"
+# id = "REPLACE_WITH_STAGING_HYPERDRIVE_ID"
+#
+# RECOMMENDED CRON CLEANUP (L-3) — purges expired auth_activation_sessions,
+# accountant_workstation_challenges, email_otp_challenges, and otp_challenges (>60 min past expiry).
+# Preserves all active/pending rows and immutable audit logs:
+# [env.staging.triggers]
+# crons = ["0 * * * *"]
+#
+# REQUIRED SECRETS (set via `wrangler secret put <NAME> --env staging`, NEVER in wrangler.toml):
+#   DATABASE_URL, FIREBASE_WEB_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL,
+#   FIREBASE_PRIVATE_KEY, EMAIL_API_KEY, EMAIL_FROM, UPSTASH_REDIS_REST_URL,
+#   UPSTASH_REDIS_REST_TOKEN, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET
+# Do NOT set SUPABASE_SERVICE_ROLE_KEY (unused by Worker runtime).
+
 # Production environment template (DO NOT deploy until Phase 11 approval):
 # [env.production.vars]
 # APP_ENV = "production"

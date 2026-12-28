@@ -1,8 +1,10 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -39,6 +41,9 @@ export const facultyProfiles = pgTable(
     fullName: varchar("full_name", { length: 160 }).notNull(),
     designation: varchar("designation", { length: 120 }).notNull(),
     qualification: varchar("qualification", { length: 200 }),
+    gender: varchar("gender", { length: 32 }),
+    teachingExperienceYears: integer("teaching_experience_years"),
+    experienceSummary: text("experience_summary"),
     photoUrl: varchar("photo_url", { length: 500 }),
     isActive: boolean("is_active").notNull().default(true),
     /** Only explicitly approved profiles appear via public API / view. */
@@ -47,6 +52,10 @@ export const facultyProfiles = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    check(
+      "chk_faculty_experience_non_neg",
+      sql`${table.teachingExperienceYears} IS NULL OR (${table.teachingExperienceYears} >= 0 AND ${table.teachingExperienceYears} <= 80)`,
+    ),
     index("idx_faculty_college_public").on(table.collegeId, table.isPublicListed, table.isActive),
   ],
 );

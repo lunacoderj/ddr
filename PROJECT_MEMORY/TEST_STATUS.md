@@ -1,6 +1,87 @@
 # Test Status
 
-## Last Test Run (Phase 6 — Stage 10 Final Integration, LOCAL/OFFLINE PGlite)
+## Last Test Run (Dynamic Academic Management — Migration 0010, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-28 21:05 IST (`15:35 UTC`)
+- **Result**: **PASS**
+  - `pnpm -r typecheck`: **`10/10` PASS** (`design-tokens`, `utils`, `contracts`, `api-client`, `db`, `api`, `admin`, `web`, `mobile`)
+  - `@ddr/db`: **`8/8` PASS** *(incl. `0010` apply/rollback `76 → 70`, `76/76` RLS)*
+  - `@ddr/api` `dynamic-academic-management.test.ts`: **`1/1` PASS** *(end-to-end CRUD, 11 pending draft seed courses, `DDR Hospital` linked only to Physiotherapy, spoofed PNG rejection, draft/feedback/traversal media 404 blocking, curriculum hierarchy, published-only resources, 409 delete guard, archive/restore, RBAC 401/403, audit log verification)*
+  - `@ddr/api` `attendance-role-architecture.test.ts`: **`2/2` PASS**
+  - `@ddr/admin`: **`3/3` PASS** *(`14/14` nav items)*
+  - `@ddr/web`: **`4/4` PASS**
+  - `@ddr/mobile`: **`7/7` PASS**
+  - Builds: `@ddr/admin` **`38/38`**, `@ddr/web` **`18` static + `6` dynamic**, `@ddr/api` Wrangler dry-run **`1966.23 KiB / gzip: 303.90 KiB`** (temp dir removed).
+- **Live Services Connected?** NO (local/offline PGlite only; `preliminary_ddr_courses_pending.sql` NOT applied to remote Supabase).
+
+## Previous Test Run (Attendance Rules & Role Architecture — Migration 0009, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-28 16:40 IST (`11:10 UTC`)
+- **Result**: **PASS (active suites & all builds)**
+  - `pnpm -r typecheck`: **`10/10` PASS**
+  - `@ddr/design-tokens`: **`5/5` PASS**
+  - `@ddr/utils`: **`9/9` PASS**
+  - `@ddr/db`: **`8/8` PASS** *(incl. `0009` apply/rollback `70 → 66`, `70/70` RLS, `auth-rls.test.ts`, `migrate-security.test.ts`)*
+  - `@ddr/admin`: **`3/3` PASS** *(`14/14` nav items incl. `/attendants`)*
+  - `@ddr/web`: **`4/4` PASS**
+  - `@ddr/mobile`: **`7/7` PASS**
+  - `@ddr/api` `attendance-role-architecture.test.ts`: **`2/2` PASS** *(14 E2E scenarios covering 5 roles, faculty login block, attendant uniqueness, cross-college isolation, Option 1/2/3, Cron auto-lock & idempotency, `ATTENDANCE_NOT_GIVEN`, correction workflow, notification isolation/dedup, public faculty filters, feedback rules)*
+  - `@ddr/api` updated active suites (`contracts`, `academic`, `config`, `dashboard`, `imports`, `stage9-admin-audit`, `students`, `phase7-final-security-remediation`): **`15/15` PASS**
+  - Builds: `@ddr/admin` **`33/33`**, `@ddr/web` **`23/23`**, `@ddr/api` Wrangler `dev`/`staging` dry-run **`1795.73 KiB / gzip: 284.92 KiB`**, `@ddr/mobile` Android Hermes **`3.4 MB`** (cleaned).
+- **Known Legacy Pre-0009 Tests (Not Weakened):** `auth.test.ts`, `phase6-faculty.test.ts`, `phase6-stage10-integration.test.ts`, `phase6-stages11-16-auth-feedback.test.ts`, and `phase6-security-remediation.test.ts` still provision/login deprecated `faculty` login accounts and are rejected by the new `403`/DB-trigger safeguard.
+- **Live Services Connected?** NO (local/offline PGlite only; zero commits/pushes/deployments).
+
+## Previous Test Run (Client Visit & Data Onboarding Readiness, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-28 10:35 IST (`05:05 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `10/10`, `@ddr/utils` `9/9` incl. password/OTP `SECURITY BLOCK` tests, `@ddr/db` `8/8`, focused onboarding API suites `7/7` across `6` suites — `imports`, `academic`, `students`, `faculty`, `leadership`, `phase7-final-security-remediation`; live `openpyxl` `.xlsx` → `parseImportFile()` roundtrip `16/16` Student & `9/9` Faculty; `@ddr/admin` `32/32`; `@ddr/web` `23/23`)
+- **Live Services Connected?** NO (local/offline PGlite only; zero real client data; zero commits/pushes/deployments).
+
+## Previous Test Run (Phase 7 — Complete Final Security Remediation, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-28 10:22 IST (`04:52 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `10/10`, tests **`78/78`**: `design-tokens` `5/5`, `utils` `9/9`, `db` `8/8`, `admin` `3/3`, `web` `4/4`, `mobile` `7/7`, `@ddr/api` **`42/42`** across `21/21` suites sequential `--test-concurrency=1`, `0` failed, `0` skipped, zero OOM — includes new `phase7-final-security-remediation.test.ts` `2/2` covering `H-1` through `L-4`; `@ddr/api` build + Wrangler `dev` & `--env staging` dry-run `1695.70 KiB / gzip: 268.52 KiB`; `@ddr/admin` `32/32`; `@ddr/web` `23/23`; `DIFF_CHECK_EXIT=0`, `BAD_NAMES=0`, `SECRET_HITS=0`, `DEL_REN=0`)
+- **Final Decision**: **`BLOCKED — EXTERNAL VERIFICATION REQUIRED`** (`0` CRITICAL/HIGH code-level findings remain).
+- **Live Services Connected?** NO (local/offline PGlite only; zero commits/pushes/deployments).
+
+## Previous Test Run (Phase 7 — Staging Preflight Remediation, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-28 09:34 IST (`04:04 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `10/10`, tests **`76/76`**: `design-tokens` `5/5`, `utils` `9/9`, `db` **`8/8`** incl. new `migrate-security.test.ts`, `admin` `3/3`, `web` `4/4`, `mobile` `7/7`, `@ddr/api` **`40/40`** across `20/20` suites — full sequential run `39/40` caught stale `index.test.ts:159` missing Resend keys, fixed & re-verified `10/10` + `phase7-staging-hardening.test.ts` `4/4`; `@ddr/api` build + Wrangler `dev` & `--env staging` dry-run `1688.92 KiB / gzip: 267.12 KiB`, `OTP_PROVIDER: "dlt_sms"`; `@ddr/admin` `32/32`; `@ddr/web` `23/23`; `DIFF_CHECK_EXIT=0`, `BAD_NAMES=0`, `SECRET_HITS=0`)
+- **Live Services Connected?** NO (local/offline PGlite only; zero commits/pushes/deployments).
+
+## Previous Test Run (Phase 7 — Staging Infrastructure & Hardening, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-28 09:16 IST (`03:46 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `10/10`, tests **`74/74`**: `design-tokens` `5/5`, `utils` `9/9`, `db` `7/7`, `admin` `3/3`, `web` `4/4`, `mobile` `7/7`, `@ddr/api` **`39/39`** across `20/20` suites sequential `--test-concurrency=1`, zero OOM — includes `phase7-staging-hardening.test.ts` `3/3`; Wrangler `dev` & `--env staging` dry-run `1687.42 KiB / gzip: 266.71 KiB`; `@ddr/admin` `32/32`; `@ddr/web` `23/23`)
+- **Live Services Connected?** NO (zero real staging credentials present locally; all external integrations honestly marked PENDING OWNER CREDENTIALS).
+
+## Previous Test Run (Verification-Only Pass on Auth V2 Remediation, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-28 08:30 IST (`03:00 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `10/10`, `schema.test.ts` `4/4`, `phase6-imports-policies.test.ts` `1/1`, `phase6-security-remediation.test.ts` `2/2`; zero production source changes, so full 71/71 regression run from 2026-12-27 23:38 remains valid).
+- **Finding Count Corrected**: **4 HIGH, 9 MEDIUM, 5 LOW = 18 individual finding IDs**.
+- **Live Services Connected?** NO (local/offline PGlite only; zero commits/pushes/deployments).
+
+## Previous Test Run (Security Audit Remediation — Migration 0008, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-27 23:38 IST (`18:08 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `10/10`, tests **`71/71`**: `design-tokens` `5/5`, `utils` `9/9`, `db` `7/7`, `admin` `3/3`, `web` `4/4`, `mobile` `7/7`, `@ddr/api` **`36/36`** across `19/19` suites sequential `--test-concurrency=1`, zero OOM; `@ddr/api` build + Wrangler dry-run `1680.58 KiB / gzip: 265.72 KiB`; `@ddr/admin` `32/32`; `@ddr/web` `23/23`)
+- **Remediation Coverage**: All **4 HIGH**, **9 MEDIUM**, and **5 LOW** (18 individual IDs) verified in `apps/api/src/phase6-security-remediation.test.ts` (`2/2` PASS). Live Firebase Admin REST still requires staging service-account verification.
+- **Live Services Connected?** NO (local/offline PGlite only; zero commits/pushes/deployments).
+
+## Previous Test Run (Independent Audit Post-Admin Auth V2 Login, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-27 22:53 IST (`17:23 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `10/10`, tests **`69/69`**: `design-tokens` `5/5`, `utils` `9/9`, `db` `7/7`, `admin` `3/3`, `web` `4/4`, `mobile` `7/7`, `@ddr/api` `34/34` across `18/18` suites sequential `--test-concurrency=1`, zero OOM)
+- **Independent Audit Verdict**: Local dev **PASS**; staging/prod **blocked** pending 3 HIGH remediations in `docs/phase-6-independent-security-audit-report.md`.
+- **Live Services Connected?** NO (local/offline PGlite only; zero commits/pushes/deployments).
+
+## Previous Test Run (Phase 6 — Stages 11–17 Final Validation, LOCAL/OFFLINE PGlite)
+- **Date**: 2026-12-27 22:15 IST (`16:45 UTC`)
+- **Result**: **PASS** (`pnpm -r typecheck` `10/10`, tests **`69/69`**, `apps/admin` clean rebuild `32/32` routes incl. Auth V2 `/login`, `apps/web` build `23/23`, `apps/api` build + dry-run `1661.27 KiB / gzip: 262.12 KiB`, Android export `3.4MB` Hermes `.hbc` cleaned, clean `next start` `8/8` HTTP `200`, Chromium CDP `0` page errors / `0` overflow across web & admin light/dark/mobile + `/feedback` guard re-verified, `BAD_NAMES=0`, `SECRET_HITS=0`, `65` total paths)
+- **Packages**:
+  - `@ddr/design-tokens` (`5/5`)
+  - `@ddr/utils` (`9/9`)
+  - `@ddr/db` (`7/7` — `64` tables / `24` enums / `64/64` RLS + `0007`→`0006`→`0005`→`0004`→`0000` rollback chain)
+  - `@ddr/admin` (`3/3` — `13/13` nav modules live inside `(protected)`)
+  - `@ddr/web` (`4/4`)
+  - `@ddr/mobile` (`7/7`)
+  - `@ddr/api` (`34/34` across `18/18` suites sequential `--test-concurrency=1`, zero OOM; includes `phase6-stages11-16-auth-feedback.test.ts` `1/1`)
+- **Live Services Connected?** NO (local/offline PGlite + local dev adapters only; zero commits/pushes/deployments).
+
+## Previous Test Run (Phase 6 — Stage 10 Final Integration, LOCAL/OFFLINE PGlite)
 - **Date**: 2026-12-27 20:06 IST (`14:36 UTC`)
 - **Result**: **PASS** (`pnpm install --frozen-lockfile` `0`, `pnpm -r typecheck` `10/10`, sequential tests `68/68` verified passing, `apps/admin` build `33` routes / `31` prerendered, `apps/web` build `22/22`, `apps/api` build + dry-run `1521.41 KiB / gzip: 241.62 KiB`, Android export `3.4MB` cleaned, clean post-build `next start` `WEB_ROUTES_OK=18/18` & `ADMIN_ROUTES_OK=13/13` HTTP `200`, live Chromium CDP `S10_CDP_EXIT=0`, `0` console/page errors, `18/18` page × viewport checks `overflow: false`, 5 screenshots visually inspected)
 - **Packages**:

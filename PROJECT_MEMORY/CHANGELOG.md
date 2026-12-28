@@ -5,6 +5,261 @@ This file is append-only — do not rewrite or remove previous entries.
 
 ---
 
+## 2026-12-28 21:05
+
+### Task
+Dynamic Academic Management Module (Migration `0010`, Phases 1–9) + Security-Audited GitHub Commit & Push.
+
+### Result
+Implemented a complete, database-driven Dynamic Academic Management System extending Phase 6 Stage 3 without hardcoding colleges, courses, subjects, years, or semesters. Added additive Migration `0010` (`76` tables, `76/76` RLS-enabled) + standalone rollback `0010`, preliminary pending seed SQL (`DDR Hospital` linked only to `DDR Institute of Physiotherapy`, 11 courses kept `draft`/`pending`/`is_published=false`, not run on live Supabase), shared Zod contracts (`packages/contracts/src/dynamic-academics.ts`), repository (`packages/db/src/repositories/dynamic-academic-repository.ts`), Admin & Public API routers (`apps/api/src/routes/dynamic-academics.ts` with magic-byte upload validation, path-traversal protection, and published-only public media gating), typed API client extensions (`packages/api-client/src/index.ts`), Super Admin UI pages (`/academic/{colleges,courses,images,curriculum-years,curriculum-semesters,subjects,training,resources}` + `MediaUploadField` & `DependencyDeleteModal`), and dynamic Public Web & Android Mobile integration.
+
+### Verification
+- `10/10` TypeScript typechecks PASS.
+- `@ddr/db` `8/8` (incl. `0010` apply/rollback `76 → 70`), `dynamic-academic-management.test.ts` `1/1`, `attendance-role-architecture.test.ts` `2/2`, `@ddr/admin` `3/3`, `@ddr/web` `4/4`, `@ddr/mobile` `7/7`.
+- Builds: `@ddr/admin` `38/38` routes, `@ddr/web` `18` static + `6` dynamic routes, `@ddr/api` Wrangler dry-run `1966.23 KiB / gzip: 303.90 KiB`.
+- Report: `docs/dynamic-academic-management-implementation-report.md`.
+
+---
+
+## 2026-12-28 16:40
+
+### Task
+Attendance Rules & Role Architecture Update (Migration `0009`, Phases 2–13; zero commits, zero pushes, zero deploys, zero external connections).
+
+### Result
+Implemented the client-approved 5-login-role architecture (`super_admin`, `principal`, `accountant`, `attendant`, `student`) with Faculty converted to a non-login academic profile (`userId: null`, PG trigger blocking new active `'faculty'` role assignments, expanded public directory with `collegeSlug`/`courseId`/`academicYearId`/`subjectId` filters + `gender`/`teachingExperienceYears`/`experienceSummary`), 1 active Attendant per college (`attendant_assignments` unique partial indexes + `/attendants` Admin view), 3 Principal-selectable attendance modes (Flexible, Fixed `12:00`/`16:00` IST, Custom HH:mm) with append-only `attendance_rule_history`, independent Morning/Afternoon 10-state session workflow (`ATTENDANCE_NOT_GIVEN` never marks students absent), no-OTP correction approval/reject/single-use unlock/relock flow, idempotent Worker `scheduled()` Cron processor (`processDueAttendanceDeadlines()`), deduplicated owner-scoped notifications (`/api/v1/notifications/*`), feedback widened to `student` + `attendant` (historical `faculty` rows preserved), and functional Principal/Attendant/Student portals in Web & Mobile. Fixed a `tx` deadlock caught by E2E test (`loadRuleForCollegeId(id, tx)`) and PG rollback `DROP VIEW` bug in `0009_attendance_rules_rollback.sql`.
+
+### Verification
+- `10/10` TypeScript typechecks PASS.
+- `@ddr/design-tokens` `5/5`, `@ddr/utils` `9/9`, `@ddr/db` `8/8`, `@ddr/admin` `3/3`, `@ddr/web` `4/4`, `@ddr/mobile` `7/7`, new `attendance-role-architecture.test.ts` `2/2`, updated active `@ddr/api` suites `15/15` PASS.
+- Builds: `@ddr/admin` `33/33`, `@ddr/web` `23/23`, `@ddr/api` Wrangler `dev`/`staging` dry-run `1795.73 KiB / gzip: 284.92 KiB`, `@ddr/mobile` Android Hermes `3.4 MB` (cleaned).
+- Report: `docs/attendance-role-architecture-implementation-report.md`.
+
+---
+
+## 2026-12-28 10:51
+
+### Task
+Environment Variables, Credential Inventory & Local Secret Security (strictly local preparation & documentation — zero deploys, zero `wrangler secret put`, zero external connections, zero commits/pushes).
+
+### Result
+Audited every `process.env.*`, `rawEnv.*`, `bindings.*`, and `.gitignore` entry across the monorepo. Confirmed zero real secret files are tracked in Git. Hardened `.gitignore` (`!.env.*.example`, `service-account*.json`, `firebase-admin*.json`), created gitignored `apps/api/.dev.vars` (safe blank placeholders only), created `apps/admin/.env.local.example` and `apps/web/.env.local.example`, and wrote 3 comprehensive guides (`ENVIRONMENT_AND_CREDENTIAL_SETUP.md`, `LOCAL_SETUP_GUIDE.md`, `CLOUDFLARE_STAGING_SECRET_SETUP.md`). Verified all secret filenames are ignored (`git check-ignore`), all 5 example templates are trackable, `SECRET_HITS=0`, `DIFF_CHECK=0`, and `ServerEnvSchema` passes on `apps/api/.dev.vars` while rejecting `APP_ENV=staging` with dev defaults.
+
+### Files Created
+- `apps/api/.dev.vars` *(gitignored, placeholders only)*
+- `apps/admin/.env.local.example`
+- `apps/web/.env.local.example`
+- `docs/ENVIRONMENT_AND_CREDENTIAL_SETUP.md`
+- `docs/LOCAL_SETUP_GUIDE.md`
+- `docs/CLOUDFLARE_STAGING_SECRET_SETUP.md`
+
+### Files Modified
+- `.gitignore`
+- `PROJECT_MEMORY/CHANGELOG.md`
+
+---
+
+## 2026-12-28 10:35
+
+### Task
+Client Visit & Data Onboarding Readiness (local audit, 9 Excel `.xlsx` templates, parser password-column guard, and verification; zero external services, zero real data, zero commits/pushes/deploys).
+
+### Result
+Audited existing Phase 6 bulk import, academic, student, faculty, and leadership workflows; added a `SECURITY BLOCK` guard rejecting plaintext `password`/`passwd`/`pwd`/`secret`/`api_key`/`access_token`/`refresh_token`/`private_key`/`otp` columns in `packages/utils/src/import-parser.ts`; generated 9 brand-styled, 3-tab `.xlsx` templates under `docs/client-onboarding-templates/` (`Data Entry` as Tab 1 for direct upload, `Field Guide`, and watermarked `Synthetic Examples`) plus `README.md`. Verified real `openpyxl` → `parseImportFile()` roundtrip (`16/16` Student & `9/9` Faculty auto-mapped). **Validation: `10/10` typecheck, `@ddr/utils` `9/9`, `@ddr/db` `8/8`, focused onboarding API suites `7/7` (`6` suites), `@ddr/admin` `32/32`, `@ddr/web` `23/23`.**
+
+### Files Created
+- `docs/client-onboarding-templates/{01..09}_ddr_*.xlsx` (9 Excel workbooks)
+- `docs/client-onboarding-templates/README.md`
+- `docs/client-onboarding-readiness-report.md`
+
+### Files Modified
+- `packages/utils/src/{import-parser,import-parser.test}.ts`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS}.md`
+
+---
+
+## 2026-12-28 10:22
+
+### Task
+Phase 7 — Complete Final Security Remediation (all 16 findings from `docs/phase-7-final-integrated-security-audit.md`; local implementation & verification only, zero external connections, zero commits/pushes/deploys).
+
+### Result
+Resolved every actionable code-level finding across one coordinated pass (**zero `CRITICAL` or `HIGH` code-level findings remain**; final decision: **`BLOCKED — EXTERNAL VERIFICATION REQUIRED`**):
+- **`H-1` (FIXED):** Replaced `isProd` with `isHostedEnvironment(env)` in `auth-v2.ts` `activate/start` and `password-reset/request` so `devPreviewCode` is never returned in `staging` or `production`.
+- **`M-1` (FIXED):** Legacy SMS OTP (`/otp/request`, `/otp/verify`, `/recovery/request`) unconditionally returns `503` in `staging`/`production` (and `dlt_sms`) and blocks unverified accountant OTP login whenever `OTP_PROVIDER !== "dev_simulator"`.
+- **`M-2` (FIXED):** Added rate limits to `activate/complete` (`10/10m/IP`) & `auth/refresh` (`30/10m/IP`), blocked in-memory fallback in hosted envs inside `resolveRateLimiter()`, and made Upstash failures return `503` fail-closed.
+- **`M-3` (FIXED):** Loaded authoritative `mustChangePassword` from PostgreSQL in `resolveUserIdentity()` and enforced `403` in `createRequireAuth` on all protected routes except allowlisted `/auth/me`, `/auth/logout`, `/auth/v2/accountant/change-password`, and `/auth/v2/accountant/workstation/register`.
+- **`M-4` (FIXED):** Validated cross-college & parent-child academic hierarchy (`academicYear`, `course`, `class`, `section`, `department`) inside `provisionStudentV2()` & `provisionFacultyV2()` transactions.
+- **`M-5` (PARTIAL / BLOCKED external)** & **`M-6` (BLOCKED external DB):** Honestly documented blockers (shared `eTLD+1` staging domains / `expo-secure-store` native build dep, and live staging DB `ddr_api_runtime` role SQL blueprint).
+- **`L-1`–`L-6` (FIXED):** Removed both `sql.raw()` array builders in `leadership-repository.ts` (`inArray()`); added strict early `Content-Length` check (`400`/`413`) in `feedback.ts`; skipped `userId=null` challenge inserts + added idempotent `purgeExpiredAuthArtifacts(60)` & Worker `scheduled()` handler; enforced atomic `expires_at > now()` in `completeUserActivation()`; added Admin **Replace with ECDSA P-256 Key** modal (`adminReplaceWorkstationEcdsa`), Mobile Auth V2 forgot-password UI, and removed obsolete `requestOtp`/`verifyOtp` exports from web/admin/mobile contexts; corrected stale `SUPABASE_*` note in `docs/phase-7-staging-integration-report.md`.
+- **Validation:** `pnpm -r typecheck` `10/10`, tests **`78/78` PASS** (`design-tokens` 5/5, `utils` 9/9, `db` 8/8, `admin` 3/3, `web` 4/4, `mobile` 7/7, `@ddr/api` **`42/42`** across `21/21` suites sequential), `@ddr/api` build + Wrangler `dev`/`staging` dry-runs (`1695.70 KiB / gzip: 268.52 KiB`), `@ddr/admin` (`32/32`), `@ddr/web` (`23/23`), `DIFF_CHECK_EXIT=0`, `BAD_NAMES=0`, `SECRET_HITS=0`, `DEL_REN=0`.
+
+### Files Created
+- `apps/api/src/phase7-final-security-remediation.test.ts`
+- `docs/phase-7-final-integrated-security-audit.md` *(prior read-only audit, preserved)*
+- `docs/phase-7-complete-security-remediation-report.md`
+
+### Files Modified
+- `packages/contracts/src/auth.ts`
+- `packages/api-client/src/index.ts`
+- `packages/db/src/repositories/{auth-repository,auth-v2-repository,leadership-repository}.ts`
+- `apps/api/src/{index,middleware/auth,middleware/rate-limit,routes/auth,routes/auth-v2,routes/feedback}.ts`
+- `apps/api/wrangler.toml`
+- `apps/admin/src/{lib/admin-auth-context.tsx,components/leadership/AccountantsManagementView.tsx}`
+- `apps/web/src/lib/auth-context.tsx`
+- `apps/mobile/src/{hooks/use-auth.tsx,screens/login-info-screen.tsx}`
+- `docs/phase-7-staging-integration-report.md`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS}.md`
+
+---
+
+## 2026-12-28 09:34
+
+### Task
+Phase 7 — Staging Preflight Remediation (local implementation & verification only; zero external connections, zero commits/pushes/deploys).
+
+### Result
+Remediated all actionable findings from `docs/phase-7-staging-preflight-audit.md`:
+- **Fail-closed staging env validation (`packages/contracts/src/env.ts`):** `APP_ENV=staging` treated as hosted (`isHosted`); rejects `dev_simulator`, `console`, `local`, `memory` cache/rateLimit, and `resend` without trimmed `EMAIL_API_KEY`/`EMAIL_FROM` in both staging and production (while keeping `razorpay_test` allowed in staging and forbidden in production).
+- **Shared fail-closed storage & email resolvers (`apps/api/src/adapters/index.ts`, `apps/api/src/index.ts`):** extracted `resolveStorageAdapter()` and `resolveEmailAdapter()` so `index.ts` and `createAdapters()` share one source of truth — `STORAGE_PROVIDER=r2` throws when `MEDIA_BUCKET` is missing (never falls back to `sharedLocalStorage`), `EMAIL_PROVIDER=resend` returns real `ResendEmailProvider` or throws in staging/production (never silently falls back to `ConsoleEmailProvider`), and `DevOtpSimulator` / `ConsoleEmailProvider` / `LocalDevFirebaseAuthAdapter` constructors block `staging` as well as `production`.
+- **Migration tracking table hardening (`packages/db/scripts/migrate.ts`):** idempotently enables RLS and revokes `ALL` from `anon`/`authenticated` on `public.__ddr_schema_migrations`; verified via new `packages/db/src/migrate-security.test.ts`.
+- **Unused Supabase vars cleanup:** commented out `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` as unused/not required in `.env.staging.example` and `apps/api/.dev.vars.example` (annotated in `env.ts`).
+- **Wrangler staging config (`apps/api/wrangler.toml`):** changed `[env.staging.vars]` `OTP_PROVIDER` from `dev_simulator` to `dlt_sms`, explicitly marked placeholder `CORS_ALLOWED_ORIGINS` non-deployable, kept `[[env.staging.r2_buckets]]` commented with fail-closed note, and documented optional Hyperdrive deferral + required secrets.
+- **Validation:** `pnpm -r typecheck` `10/10`, tests **`76/76` PASS** (`design-tokens` 5/5, `utils` 9/9, `db` 8/8, `admin` 3/3, `web` 4/4, `mobile` 7/7, `@ddr/api` 40/40 across 20/20 suites), `@ddr/api` build + Wrangler `dev`/`staging` dry-runs (`1688.92 KiB / gzip: 267.12 KiB`), `@ddr/admin` (`32/32`), `@ddr/web` (`23/23`), `DIFF_CHECK_EXIT=0`, `BAD_NAMES=0`, `SECRET_HITS=0`.
+
+### Files Created
+- `packages/db/src/migrate-security.test.ts`
+- `docs/phase-7-staging-preflight-remediation-report.md`
+
+### Files Modified
+- `packages/contracts/src/env.ts`
+- `apps/api/src/adapters/{index,email,sms,firebase-auth}.ts`
+- `apps/api/src/index.ts`
+- `apps/api/src/index.test.ts`
+- `apps/api/src/phase7-staging-hardening.test.ts`
+- `apps/api/wrangler.toml`
+- `packages/db/scripts/migrate.ts`
+- `.env.staging.example`
+- `apps/api/.dev.vars.example`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS}.md`
+
+---
+
+## 2026-12-28 09:21
+
+### Task
+Phase 7 — Staging Configuration Preflight Audit (read-only).
+
+### Result
+Inspected `wrangler.toml`, `env.ts`, `index.ts`, `client.ts`, `database.ts`, `storage.ts`, `migrate.ts`, and `.env.staging.example`. Recorded honest verdicts in `docs/phase-7-staging-preflight-audit.md`: Item 1 (Wrangler staging vars/bindings) **FAIL**, Item 2 (PG role/RLS) **BLOCKED** pending live DB, Item 3 (R2 staging binding) **FAIL** (commented binding + silent fallback to `sharedLocalStorage` in `resolveStorage()`), Item 4 (`SUPABASE_SERVICE_ROLE_KEY` required?) **PASS** (**NOT required** — zero runtime references!), Item 5 (migration/backup/rollback) **PASS** locally / **BLOCKED** live (minor note: `__ddr_schema_migrations` lacks RLS/revoke). **Zero source files modified, zero external connections, zero commits/pushes/deploys.**
+
+### Files Created
+- `docs/phase-7-staging-preflight-audit.md`
+
+---
+
+## 2026-12-28 09:16
+
+### Task
+Phase 7: Staging Infrastructure & Live Integration Preparation (Stages 1–8; local validation only — zero live staging credentials present).
+
+### Result
+Confirmed zero real `.env`/`.dev.vars` credentials exist locally. Completed Stage 2 hardening: atomic SQL `expires_at > now()` in `markActivationSessionEmailVerified()`/`consumeActivationSession()`, strict Firebase UID match + `expires_in` bounds + `401` cache clearing + per-isolate adapter caching, global API security headers (+ HSTS in `staging`/`production`), and Super Admin-only ECDSA P-256 workstation replacement (`POST /api/v1/admin/leadership/accountants/:userId/workstations/replace-ecdsa`). Added isolated `[env.staging]` config in `apps/api/wrangler.toml`, `.env.staging.example`, server-only Firebase vars in `ServerEnvSchema`, and `apps/api/src/phase7-staging-hardening.test.ts` (`3/3`). **Validation: `10/10` typecheck, `74/74` tests PASS (`39/39` `@ddr/api` sequential, zero OOM), Wrangler `dev` & `--env staging` dry-runs (`1687.42 KiB / gzip: 266.71 KiB`), `admin` `32/32`, `web` `23/23`. External staging services honestly marked PENDING OWNER CREDENTIALS. Zero commits, zero pushes, zero deployments.**
+
+### Files Created
+- `.env.staging.example`
+- `apps/api/src/phase7-staging-hardening.test.ts`
+- `docs/phase-7-staging-integration-report.md`
+
+### Files Modified
+- `packages/contracts/src/env.ts`
+- `packages/db/src/repositories/auth-v2-repository.ts`
+- `apps/api/src/{index,adapters/firebase-auth,routes/admin-leadership}.ts`
+- `apps/api/wrangler.toml`
+- `PROJECT_MEMORY/{CHANGELOG,DATABASE,TEST_STATUS}.md`
+
+---
+
+## 2026-12-28 08:31
+
+### Task
+Final verification-only pass on Auth V2 security remediation (zero production source changes).
+
+### Result
+Corrected individual finding-ID counts from grouped rows (`3 HIGH, 6 MEDIUM, 4 LOW`) to exact individual IDs (**`4 HIGH, 9 MEDIUM, 5 LOW = 18`**) across both security reports and memory files. Traced both Super Admin workstation replacement paths (and noted ECDSA re-enrollment gap vs server-token replacement), inspected Migration `0008` + rollback + schema + journal + RLS, documented `consumeActivationSession()` SQL `expires_at` caveat, reconciled `F2-5` `401` vs `429` behavior, and audited `FirebaseIdentityToolkitAdapter` OAuth/JWT/cache/response handling without claiming live verification. Fresh runs: `pnpm -r typecheck` `10/10`, `schema.test.ts` `4/4`, `phase6-imports-policies.test.ts` `1/1`, `phase6-security-remediation.test.ts` `2/2`. **Zero commits, zero pushes, zero deployments.**
+
+### Files Modified
+- `docs/phase-6-independent-security-audit-report.md`
+- `docs/phase-6-auth-v2-security-remediation-report.md`
+- `PROJECT_MEMORY/{CHANGELOG,TEST_STATUS}.md`
+
+---
+
+## 2026-12-27 23:38
+
+### Task
+Security Audit Remediation (All 4 HIGH, 9 MEDIUM, and 5 LOW — 18 individual finding IDs — from `docs/phase-6-independent-security-audit-report.md`).
+
+### Result
+Remediated every finding at root cause with additive **Migration `0008`** (+ standalone rollback; **`66 tables, 24 enums, 66/66 RLS-enabled`**): durable PostgreSQL `auth_activation_sessions` & independent `accountant_workstation_challenges` (zero isolate-local Maps, zero overwrite DoS), `trg_feedback_attachments_append_only`, `0006` duplicate `lower(email)` pre-check, edge-safe Web Crypto RS256 Firebase Admin REST `updatePassword`/`deleteUser` + checked return + orphan cleanup audit, timing equalization + generic errors, `challenge.email === state.email` binding, suspended-account activation block + constant-time hash compare, uniform per-email password-reset cooldown, active-account reissue block, 80-bit activation credential entropy, strict revoked-workstation lockout + serialized `FOR UPDATE` initial binding (no self-re-enrollment), attachment magic-byte checks + `Cache-Control: private, no-store` + compensating storage delete, and earliest-captured payment feedback enforcement. Added `apps/api/src/phase6-security-remediation.test.ts` (`2/2` PASS). **Validation: `10/10` typecheck, `71/71` tests PASS (sequential `--test-concurrency=1`, zero OOM), `api` dry-run `1680.58 KiB / gzip: 265.72 KiB`, `admin` `32/32`, `web` `23/23`. Zero commits, zero pushes, zero deployments.**
+
+### Files Created
+- `packages/db/migrations/0008_phase6_auth_v2_security_hardening.sql`
+- `packages/db/migrations/rollback/0008_phase6_rollback.sql`
+- `apps/api/src/phase6-security-remediation.test.ts`
+- `docs/phase-6-auth-v2-security-remediation-report.md`
+
+---
+
+## 2026-12-27 22:55
+
+### Task
+Independent 8-Point Security & Regression Audit (post-`apps/admin` Auth V2 login changes).
+
+### Result
+Completed line-by-line code audit across Firebase identity/enumeration, activation/email OTP/reset, accountant workstation binding/revocation, Worker isolate memory state, feedback/attachments/append-only triggers, first-payment feedback, Migrations `0006`/`0007`, and fresh full regression suite (`pnpm -r typecheck` `10/10`, **`69/69`** tests PASS). **Documented 4 HIGH, 9 MEDIUM, and 5 LOW findings (18 individual IDs)** in `docs/phase-6-independent-security-audit-report.md` (key blockers before staging/production: revoked accountant workstation bypass/auto-active re-enrollment, in-memory `activationSessions`/`pendingChallenges` across isolates, and `FirebaseIdentityToolkitAdapter.updatePassword()` + orphan cleanup). **Read-only audit — no app code modified, no commit, no push.**
+
+### Files Created
+- `docs/phase-6-independent-security-audit-report.md`
+
+---
+
+## 2026-12-27 22:15
+
+### Task
+Phase 6 — Stages 11–17: Updated Firebase/Username Auth V2, Feedback & Support System, Mandatory First Fee Payment Feedback, Security Testing & Local Validation.
+
+### Result
+Implemented additive migrations `0006` & `0007` (+ standalone rollbacks; `64 tables, 24 enums, 64/64 RLS-enabled`), edge-safe Auth V2 (`/api/v1/auth/v2/**`, `/api/v1/admin/credentials/**`), Web Crypto `PBKDF2-SHA256` & `ECDSA P-256` accountant workstation binding, Feedback & Support tickets (`/api/v1/feedback/**`, 13th `apps/admin` nav module inside `(protected)/feedback`, `apps/web` `/portal/support`), and Mandatory First Fee Payment Feedback (`/api/v1/payment-feedback/**`, `PaymentFeedbackModal.tsx`). Also migrated `apps/admin/src/lib/admin-auth-context.tsx` and `apps/admin/src/app/login/page.tsx` to Auth V2 (`loginWithPassword`, immediate server-side revocation of non-Super Admin tokens). **Caught & fixed critical UI/security bug via screenshot inspection:** moved `/feedback` and `/feedback/[id]` into `apps/admin/src/app/(protected)/feedback` so `SuperAdminGuard` + `AdminLayout` protect them. Also fixed `bindings.MEDIA_BUCKET` in `apps/api/src/index.ts`, `admissionNumber` in `auth-v2-repository.ts`, Auth V2 response-shape alignment across `api-client`/`web`/`mobile`, and `phase6-config-migration.test.ts` table counts (`63`/`64`). **LOCAL ONLY — zero commits, zero pushes, zero remote connections, zero live Razorpay/Firebase/Supabase/Resend.**
+
+### Files Created
+- `packages/db/migrations/{0006_phase6_firebase_auth_and_credentials,0007_phase6_feedback_and_payment_feedback}.sql`
+- `packages/db/migrations/rollback/{0006_phase6_rollback,0007_phase6_rollback}.sql`
+- `packages/db/src/schema/feedback.ts`
+- `packages/db/src/repositories/{auth-v2-repository,feedback-repository}.ts`
+- `packages/contracts/src/{auth-v2,feedback}.ts`
+- `apps/api/src/adapters/firebase-auth.ts`
+- `apps/api/src/services/password-crypto.ts`
+- `apps/api/src/routes/{auth-v2,admin-credentials,feedback,payment-feedback}.ts`
+- `apps/api/src/phase6-stages11-16-auth-feedback.test.ts`
+- `apps/admin/src/app/(protected)/feedback/{page,[id]/page}.tsx`
+- `apps/admin/src/components/feedback/{FeedbackConsoleView,FeedbackDetailView}.tsx`
+- `apps/admin/src/components/administration/AccountProvisioningTab.tsx`
+- `apps/web/src/app/portal/support/page.tsx`
+- `apps/web/src/components/PaymentFeedbackModal.tsx`
+- `docs/phase-6-updated-authentication-architecture.md`
+- `docs/phase-6-stage-{11-authentication-migration,12-feedback-support,13-payment-feedback,14-auth-dashboard-integration,15-security-testing,16-final-validation}-report.md`
+- `docs/design-audit/screenshots/phase6-stage17/*.png` (5 PNGs)
+
+### Testing & Verification (Local Only)
+- `pnpm -r typecheck` — PASS (`10/10` packages)
+- Automated tests — **`69/69` PASS** (`design-tokens` 5/5, `utils` 9/9, `db` 7/7, `admin` 3/3, `web` 4/4, `mobile` 7/7, `@ddr/api` 34/34 sequential `--test-concurrency=1`, zero OOM)
+- Builds — `@ddr/admin` (`32/32`), `@ddr/web` (`23/23`), `@ddr/api` (`tsc` + dry-run `1661.27 KiB / gzip: 262.12 KiB`), `@ddr/mobile` (`3.4MB` Hermes `.hbc`, cleaned)
+- Clean `next start` + Chromium CDP — `8/8` HTTP `200`, `0` page errors, `0` horizontal overflow, `admin-feedback-guarded.png` verified protected
+- Audit — `git diff --check` clean, `BAD_NAMES=0`, `SECRET_HITS=0`
+
+---
+
 ## 2026-12-27 20:06
 
 ### Task

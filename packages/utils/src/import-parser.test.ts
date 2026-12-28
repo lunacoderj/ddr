@@ -88,6 +88,8 @@ describe("Stage 8 CSV/XLSX import parser & safety helpers", () => {
     assert.throws(() => parseCsvText("a,b,c\r\n"));
     assert.throws(() => parseCsvText('a,b\r\n"unclosed,2'));
     assert.throws(() => parseCsvText("Name,name\r\nA,B"));
+    assert.throws(() => parseCsvText("fullName,password\r\nSAMPLE,Secret123"), /SECURITY BLOCK/);
+    assert.throws(() => parseCsvText("fullName,OTP\r\nSAMPLE,123456"), /SECURITY BLOCK/);
 
     const enc = new TextEncoder();
     await assert.rejects(() => parseImportFile("legacy.xls", enc.encode("abc").buffer), /not supported/i);

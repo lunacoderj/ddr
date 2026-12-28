@@ -6,15 +6,20 @@ import { usePathname } from "next/navigation";
 export const ACADEMIC_SUB_NAV = [
   { href: "/academic", label: "Overview" },
   { href: "/academic/colleges", label: "Colleges" },
+  { href: "/academic/images", label: "Galleries & Media" },
+  { href: "/academic/courses", label: "Courses" },
+  { href: "/academic/curriculum-years", label: "Curriculum Years" },
+  { href: "/academic/curriculum-semesters", label: "Curriculum Semesters" },
+  { href: "/academic/subjects", label: "Subjects" },
+  { href: "/academic/training", label: "Training & Internship" },
+  { href: "/academic/resources", label: "Subject Resources" },
   { href: "/academic/departments", label: "Departments" },
   { href: "/academic/programs", label: "Programs" },
-  { href: "/academic/courses", label: "Courses" },
-  { href: "/academic/years", label: "Academic Years" },
-  { href: "/academic/semesters", label: "Semesters" },
-  { href: "/academic/subjects", label: "Subjects" },
+  { href: "/academic/years", label: "Cohort Years" },
+  { href: "/academic/semesters", label: "Cohort Semesters" },
   { href: "/academic/classes", label: "Classes" },
   { href: "/academic/sections", label: "Sections" },
-  { href: "/academic/syllabus", label: "Syllabus" },
+  { href: "/academic/syllabus", label: "Syllabus Records" },
 ] as const;
 
 export function AcademicTabs() {

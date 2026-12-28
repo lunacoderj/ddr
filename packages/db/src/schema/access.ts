@@ -31,6 +31,18 @@ export const userProfiles = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     /** Optional link to Supabase Auth `auth.users(id)` when live Supabase Auth is connected. */
     supabaseAuthUid: uuid("supabase_auth_uid").unique(),
+    /** Immutable institutional username (DB trigger blocks updates once set). */
+    username: varchar("username", { length: 64 }),
+    /** Firebase Authentication UID (unique when mapped). */
+    firebaseUid: varchar("firebase_uid", { length: 128 }),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    authProvider: varchar("auth_provider", { length: 32 }).notNull().default("legacy_otp"),
+    activationStatus: varchar("activation_status", { length: 32 })
+      .notNull()
+      .default("pending_activation"),
+    passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
+    mustChangePassword: boolean("must_change_password").notNull().default(false),
     fullName: varchar("full_name", { length: 160 }).notNull(),
     email: varchar("email", { length: 160 }),
     primaryMobile: varchar("primary_mobile", { length: 20 }).unique(),
@@ -257,5 +269,124 @@ export const mobileNumberChangeRequests = pgTable(
   (table) => [
     check("chk_mobile_change_distinct", sql`${table.oldMobileE164} <> ${table.newMobileE164}`),
     index("idx_mobile_change_user_status").on(table.userId, table.status),
+  ],
+);
+
+/**
+ * One-time hashed activation credentials for provisioned Student & Faculty accounts.
+ * Plaintext credentials are NEVER stored in the database.
+ */
+export const accountActivationCredentials = pgTable(
+  "account_activation_credentials",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => userProfiles.id, { onDelete: "restrict" }),
+    credentialHash: varchar("credential_hash", { length: 128 }).notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    maxAttempts: integer("max_attempts").notNull().default(5),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    issuedByUserId: uuid("issued_by_user_id").references(() => userProfiles.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_activation_cred_user_active").on(table.userId, table.consumedAt, table.revokedAt),
+  ],
+);
+
+/**
+ * Hashed email OTP challenges for Student/Faculty first-time activation and password recovery.
+ */
+export const emailOtpChallenges = pgTable(
+  "email_otp_challenges",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id").references(() => userProfiles.id, { onDelete: "restrict" }),
+    email: varchar("email", { length: 160 }).notNull(),
+    purpose: varchar("purpose", { length: 32 }).notNull(),
+    provider: varchar("provider", { length: 32 }).notNull(),
+    codeHash: varchar("code_hash", { length: 128 }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    maxAttempts: integer("max_attempts").notNull().default(5),
+    resendAvailableAt: timestamp("resend_available_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    invalidatedAt: timestamp("invalidated_at", { withTimezone: true }),
+    requestId: varchar("request_id", { length: 64 }),
+    ipAddress: varchar("ip_address", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_email_otp_user_purpose").on(table.userId, table.purpose),
+  ],
+);
+
+/**
+ * Accountant server-side salted PBKDF2-SHA256 credential verifier (NO email, NO plaintext passwords).
+ */
+export const accountantCredentials = pgTable("accountant_credentials", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .unique()
+    .references(() => userProfiles.id, { onDelete: "restrict" }),
+  passwordHash: varchar("password_hash", { length: 256 }).notNull(),
+  passwordSalt: varchar("password_salt", { length: 128 }).notNull(),
+  iterations: integer("iterations").notNull().default(100000),
+  algorithm: varchar("algorithm", { length: 32 }).notNull().default("pbkdf2_sha256"),
+  isTemporary: boolean("is_temporary").notNull().default(true),
+  lastResetByUserId: uuid("last_reset_by_user_id").references(() => userProfiles.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Durable server-only activation handoff sessions (Migration 0008 — F4-1).
+ * Replaces isolate-local in-memory Maps for multi-isolate Cloudflare Workers safety.
+ */
+export const authActivationSessions = pgTable(
+  "auth_activation_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tokenHash: varchar("token_hash", { length: 128 }).notNull().unique(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => userProfiles.id, { onDelete: "restrict" }),
+    credentialId: uuid("credential_id")
+      .notNull()
+      .references(() => accountActivationCredentials.id, { onDelete: "restrict" }),
+    email: varchar("email", { length: 160 }).notNull(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_activation_sessions_user_active").on(table.userId, table.consumedAt, table.expiresAt),
+  ],
+);
+
+/**
+ * Durable server-only independent accountant workstation ECDSA challenges (Migration 0008 — F3-2/F4-1).
+ */
+export const accountantWorkstationChallenges = pgTable(
+  "accountant_workstation_challenges",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id").references(() => userProfiles.id, { onDelete: "restrict" }),
+    challengeHash: varchar("challenge_hash", { length: 128 }).notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_ws_challenges_user_expiry").on(table.userId, table.expiresAt),
   ],
 );

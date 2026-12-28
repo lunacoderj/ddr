@@ -147,6 +147,16 @@ function normalizeGrid(format: "csv" | "xlsx", grid: string[][]): ParsedSpreadsh
     throw new Error(`Duplicate column header(s) detected: ${Array.from(new Set(duplicates)).join(", ")}. Rename duplicate headers before uploading.`);
   }
 
+  // Task 4 / Client onboarding safety: NEVER ingest plaintext passwords or secrets via Excel/CSV
+  const forbiddenCols = rawHeaders.filter((h) =>
+    /^(password|passwd|pwd|secret|api_?key|access_?token|refresh_?token|private_?key|otp)$/i.test(h),
+  );
+  if (forbiddenCols.length > 0) {
+    throw new Error(
+      `SECURITY BLOCK: Remove sensitive column(s) (${forbiddenCols.join(", ")}) from the spreadsheet before uploading. Never store plaintext passwords or secrets in Excel/CSV.`,
+    );
+  }
+
   const dataRows = grid.slice(1);
   if (dataRows.length === 0) {
     throw new Error("The uploaded file contains headers only and zero data rows.");

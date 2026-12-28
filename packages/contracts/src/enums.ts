@@ -16,23 +16,26 @@ export const COLLEGE_LABELS: Record<CollegeSlug, string> = {
 };
 
 /**
- * Backend-enforced RBAC roles.
+ * Backend-enforced RBAC login roles (strictly 5 login roles).
+ * Faculty is a non-login academic profile ONLY and is NOT in this enum.
  */
 export const UserRoleSchema = z.enum([
   "super_admin",
   "principal",
-  "faculty",
-  "student",
   "accountant",
+  "attendant",
+  "student",
 ]);
 export type UserRole = z.infer<typeof UserRoleSchema>;
+
+export const LOGIN_ROLES = UserRoleSchema.options;
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   super_admin: "Super Admin",
   principal: "Principal",
-  faculty: "Faculty",
-  student: "Student",
   accountant: "Accountant",
+  attendant: "Attendant",
+  student: "Student",
 };
 
 export const AppEnvSchema = z.enum(["development", "staging", "production"]);

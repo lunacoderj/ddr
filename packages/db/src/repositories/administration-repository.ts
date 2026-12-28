@@ -388,7 +388,7 @@ export function createDrizzleAdministrationRepository(rawDb: unknown): Administr
         users_protected_sa: number;
         role_super_admin: number;
         role_principal: number;
-        role_faculty: number;
+        role_attendant: number;
         role_student: number;
         role_accountant: number;
         active_sessions: number;
@@ -414,7 +414,7 @@ export function createDrizzleAdministrationRepository(rawDb: unknown): Administr
           (SELECT count(*)::int FROM public.user_profiles WHERE is_protected_super_admin = true) AS users_protected_sa,
           (SELECT count(DISTINCT user_id)::int FROM public.user_role_assignments WHERE role = 'super_admin' AND is_active = true) AS role_super_admin,
           (SELECT count(DISTINCT user_id)::int FROM public.user_role_assignments WHERE role = 'principal' AND is_active = true) AS role_principal,
-          (SELECT count(DISTINCT user_id)::int FROM public.user_role_assignments WHERE role = 'faculty' AND is_active = true) AS role_faculty,
+          (SELECT count(DISTINCT user_id)::int FROM public.user_role_assignments WHERE role::text = 'attendant' AND is_active = true) AS role_attendant,
           (SELECT count(DISTINCT user_id)::int FROM public.user_role_assignments WHERE role = 'student' AND is_active = true) AS role_student,
           (SELECT count(DISTINCT user_id)::int FROM public.user_role_assignments WHERE role = 'accountant' AND is_active = true) AS role_accountant,
           (SELECT count(*)::int FROM public.auth_sessions WHERE revoked_at IS NULL AND expires_at > now()) AS active_sessions,
@@ -447,9 +447,9 @@ export function createDrizzleAdministrationRepository(rawDb: unknown): Administr
         roles: {
           super_admin: Number(r.role_super_admin ?? 0),
           principal: Number(r.role_principal ?? 0),
-          faculty: Number(r.role_faculty ?? 0),
-          student: Number(r.role_student ?? 0),
           accountant: Number(r.role_accountant ?? 0),
+          attendant: Number(r.role_attendant ?? 0),
+          student: Number(r.role_student ?? 0),
         },
         security: {
           activeSessions: Number(r.active_sessions ?? 0),

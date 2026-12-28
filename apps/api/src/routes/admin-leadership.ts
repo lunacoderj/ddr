@@ -3,6 +3,7 @@ import {
   LeadershipProvisionAccountantSchema,
   LeadershipProvisionPrincipalSchema,
   MobileChangeRequestSchema,
+  RegisterAccountantDeviceKeySchema,
   RegisterPendingWorkstationSchema,
   RevokeSessionsSchema,
   RevokeWorkstationReasonSchema,
@@ -266,6 +267,39 @@ export function createAdminLeadershipRouter(databaseService: DatabaseService) {
     );
     // Raw credential returned strictly ONCE on explicit approval; only SHA-256 hash stored in DB.
     return okResponse(c, { ...approved, workstationToken: rawToken }, 200);
+  });
+
+  // Super Admin-only: authorize a replacement ECDSA P-256 workstation (atomically revokes prior workstations & sessions)
+  router.post("/accountants/:userId/workstations/replace-ecdsa", async (c) => {
+    const userId = c.req.param("userId");
+    if (!UUID_RE.test(userId)) return errorResponse(c, 400, "VALIDATION_ERROR", "Invalid userId.");
+    const json = await readJson(c);
+    if (!json.ok) return errorResponse(c, 400, "VALIDATION_ERROR", "Request body must be valid JSON.");
+    const raw = json.value as Record<string, unknown> | null;
+    const keyParsed = RegisterAccountantDeviceKeySchema.safeParse(raw);
+    const reason =
+      raw && typeof raw.reason === "string" ? raw.reason.trim() : "";
+    if (!keyParsed.success || reason.length < 3 || reason.length > 400) {
+      return errorResponse(
+        c,
+        400,
+        "VALIDATION_ERROR",
+        "Provide valid ECDSA P-256 workstation details and a reason (3-400 chars).",
+        keyParsed.success ? { reason: "Provide a reason (3-400 chars)." } : fieldErrors(keyParsed.error),
+      );
+    }
+    const fingerprintHash = await sha256Hex(`${userId}:${keyParsed.data.credentialId}`);
+    const env = loadServerEnv(c.env ?? {});
+    const result = await withRepos(databaseService, env, c.env ?? {}, ({ authV2Repo }) =>
+      authV2Repo.replaceAccountantWorkstationWithEcdsaKey(
+        userId,
+        { ...keyParsed.data, reason },
+        fingerprintHash,
+        c.get("authUser"),
+        metaOf(c),
+      ),
+    );
+    return okResponse(c, result, 201);
   });
 
   router.post("/accountants/:userId/workstations/:workstationId/revoke", async (c) => {

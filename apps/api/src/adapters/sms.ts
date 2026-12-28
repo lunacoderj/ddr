@@ -36,8 +36,8 @@ export class DevOtpSimulator implements SmsProvider {
   private readonly logCode: boolean;
 
   constructor(appEnv: AppEnv, nodeEnv: string | undefined, logCode: boolean) {
-    if (appEnv === "production" || nodeEnv === "production") {
-      throw new Error("SECURITY BLOCK: DevOtpSimulator cannot be initialized in production.");
+    if (appEnv === "production" || appEnv === "staging" || nodeEnv === "production") {
+      throw new Error("SECURITY BLOCK: DevOtpSimulator cannot be initialized in staging or production.");
     }
     this.logCode = logCode;
   }

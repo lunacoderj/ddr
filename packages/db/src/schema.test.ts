@@ -10,6 +10,9 @@ const migrationsDir = path.resolve(__dirname, "../migrations");
 const rollbackPath = path.resolve(__dirname, "../migrations/rollback/0000_phase4_rollback.sql");
 const phase6RollbackPath = path.resolve(__dirname, "../migrations/rollback/0004_phase6_rollback.sql");
 const stage7RollbackPath = path.resolve(__dirname, "../migrations/rollback/0005_phase6_rollback.sql");
+const stage11AuthRollbackPath = path.resolve(__dirname, "../migrations/rollback/0006_phase6_rollback.sql");
+const stage11FeedbackRollbackPath = path.resolve(__dirname, "../migrations/rollback/0007_phase6_rollback.sql");
+const stage18HardeningRollbackPath = path.resolve(__dirname, "../migrations/rollback/0008_phase6_rollback.sql");
 const seedPath = path.resolve(__dirname, "../seeds/0001_verified_colleges.sql");
 
 async function execMigrationSql(db: PGlite, sql: string) {
@@ -82,16 +85,16 @@ describe("Phase 4 PostgreSQL migrations, constraints, triggers, and RLS (PGlite)
         assert.equal(countRes.rows[0]?.count, "0", `${tbl} must start empty`);
       }
 
-      // All 57 tables (50 Phase 4 + 3 Phase 5 auth + 3 Phase 6 imports/policies + 1 Stage 7 fee_structure_installments) have RLS enabled
+      // All 76 tables (70 prior + 6 Migration 0010) have RLS enabled
       const rlsRes = await db.query<{ tablename: string; rowsecurity: boolean }>(
         "SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
       );
-      assert.equal(rlsRes.rows.length, 57, "Expected exactly 57 public tables");
+      assert.equal(rlsRes.rows.length, 76, "Expected exactly 76 public tables");
       for (const row of rlsRes.rows) {
         assert.equal(row.rowsecurity, true, `RLS must be enabled on ${row.tablename}`);
       }
 
-      // Strictly 5 approved roles in enum
+      // PostgreSQL user_role enum contains the 5 approved login roles (+ legacy 'faculty' blocked by trigger from active login)
       const rolesRes = await db.query<{ enumlabel: string }>(
         `SELECT e.enumlabel
          FROM pg_enum e
@@ -101,8 +104,53 @@ describe("Phase 4 PostgreSQL migrations, constraints, triggers, and RLS (PGlite)
       );
       assert.deepEqual(
         rolesRes.rows.map((r) => r.enumlabel),
-        ["super_admin", "principal", "faculty", "student", "accountant"],
+        ["super_admin", "principal", "faculty", "student", "accountant", "attendant"],
       );
+
+      // Verify standalone Migration 0010 rollback removes ONLY 0010 tables (leaves 70 tables)
+      const migration0010RollbackPath = path.resolve(
+        migrationsDir,
+        "rollback/0010_dynamic_academic_rollback.sql",
+      );
+      await db.exec(await readFile(migration0010RollbackPath, "utf8"));
+      const after0010Rollback = await db.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
+      );
+      assert.equal(after0010Rollback.rows[0]?.count, "70");
+
+      // Verify standalone Migration 0009 rollback removes ONLY 0009 tables (leaves 66 tables)
+      const migration0009RollbackPath = path.resolve(
+        migrationsDir,
+        "rollback/0009_attendance_rules_rollback.sql",
+      );
+      await db.exec(await readFile(migration0009RollbackPath, "utf8"));
+      const after0009Rollback = await db.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
+      );
+      assert.equal(after0009Rollback.rows[0]?.count, "66");
+
+      // Verify standalone Migration 0008 rollback removes ONLY 0008 objects (leaves 64 tables)
+      await db.exec(await readFile(stage18HardeningRollbackPath, "utf8"));
+      const afterStage18Rollback = await db.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
+      );
+      assert.equal(afterStage18Rollback.rows[0]?.count, "64");
+
+      // Verify standalone Stage 13/14 rollback removes ONLY migration 0007 objects (leaves 60 tables)
+      const stage11FbRollbackSql = await readFile(stage11FeedbackRollbackPath, "utf8");
+      await db.exec(stage11FbRollbackSql);
+      const afterStage11FbRollback = await db.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
+      );
+      assert.equal(afterStage11FbRollback.rows[0]?.count, "60");
+
+      // Verify standalone Stage 11 auth rollback removes ONLY migration 0006 objects (leaves 57 tables)
+      const stage11AuthRollbackSql = await readFile(stage11AuthRollbackPath, "utf8");
+      await db.exec(stage11AuthRollbackSql);
+      const afterStage11AuthRollback = await db.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
+      );
+      assert.equal(afterStage11AuthRollback.rows[0]?.count, "57");
 
       // Verify standalone Stage 7 rollback removes ONLY migration 0005 objects (leaves 56 tables)
       const stage7RollbackSql = await readFile(stage7RollbackPath, "utf8");
@@ -132,7 +180,7 @@ describe("Phase 4 PostgreSQL migrations, constraints, triggers, and RLS (PGlite)
       const reapplied = await db.query<{ count: string }>(
         "SELECT count(*)::text AS count FROM pg_tables WHERE schemaname = 'public'",
       );
-      assert.equal(reapplied.rows[0]?.count, "57");
+      assert.equal(reapplied.rows[0]?.count, "76");
     } finally {
       await db.close();
     }

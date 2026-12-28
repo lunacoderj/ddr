@@ -281,7 +281,7 @@ export function FacultyListView() {
         <section aria-label="Faculty summary metrics" className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <StatCard label="Total Faculty" value={summary.total} hint="Centralized records" icon={<Users className="h-5 w-5" />} accent="purple" />
-            <StatCard label="Active" value={summary.active} hint="Eligible for OTP login" icon={<UserCheck className="h-5 w-5" />} accent="teal" />
+            <StatCard label="Active" value={summary.active} hint="Active non-login academic profiles" icon={<UserCheck className="h-5 w-5" />} accent="teal" />
             <StatCard label="Inactive / Pending" value={summary.inactive} hint="Pending or deactivated" icon={<UserX className="h-5 w-5" />} accent="amber" />
             <StatCard label="Course Teachers" value={summary.courseTeachers} hint="With active course duties" icon={<BookOpenCheck className="h-5 w-5" />} accent="blue" />
             <StatCard label="Class Teachers" value={summary.classTeachers} hint="1 active per section" icon={<ShieldCheck className="h-5 w-5" />} accent="purple" />

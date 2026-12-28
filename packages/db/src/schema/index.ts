@@ -5,6 +5,7 @@ export * from "./attendance.ts";
 export * from "./audit.ts";
 export * from "./content.ts";
 export * from "./enums.ts";
+export * from "./feedback.ts";
 export * from "./finance.ts";
 export * from "./imports.ts";
 export * from "./institution.ts";

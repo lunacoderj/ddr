@@ -20,9 +20,9 @@ describe("Phase 6 shared contracts", () => {
     assert.deepEqual(UserRoleSchema.options, [
       "super_admin",
       "principal",
-      "faculty",
-      "student",
       "accountant",
+      "attendant",
+      "student",
     ]);
   });
 

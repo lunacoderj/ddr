@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   normalizeIndianPhoneE164,
   type AccountStatus,
@@ -220,7 +220,7 @@ async function loadPrincipalOverview(db: DdrDatabase): Promise<PrincipalOverview
       ? await db
           .select()
           .from(mobileNumberChangeRequests)
-          .where(sql`${mobileNumberChangeRequests.userId} = ANY(${sql.raw(`ARRAY[${userIds.map((id) => `'${id}'::uuid`).join(",")}]`)})`)
+          .where(inArray(mobileNumberChangeRequests.userId, userIds))
           .orderBy(desc(mobileNumberChangeRequests.createdAt))
           .limit(20)
       : [];
@@ -390,7 +390,7 @@ async function loadAccountantsOverview(db: DdrDatabase): Promise<CollegeAccounta
         ? await db
             .select()
             .from(mobileNumberChangeRequests)
-            .where(sql`${mobileNumberChangeRequests.userId} = ANY(${sql.raw(`ARRAY[${colUserIds.map((id) => `'${id}'::uuid`).join(",")}]`)})`)
+            .where(inArray(mobileNumberChangeRequests.userId, colUserIds))
             .orderBy(desc(mobileNumberChangeRequests.createdAt))
             .limit(20)
         : [];

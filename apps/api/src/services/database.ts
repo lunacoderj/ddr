@@ -1,8 +1,12 @@
 import {
   AcademicDomainError,
   AdministrationDomainError,
+  AttendanceWorkflowError,
+  AuthV2DomainError,
   ConfigDomainError,
+  DynamicAcademicDomainError,
   FacultyDomainError,
+  FeedbackDomainError,
   ImportDomainError,
   LeadershipDomainError,
   StudentDomainError,
@@ -10,22 +14,32 @@ import {
   createDrizzleAcademicRepository,
   createDrizzleAdminRepository,
   createDrizzleAdministrationRepository,
+  createDrizzleAttendanceWorkflowRepository,
   createDrizzleAuthRepository,
+  createDrizzleAuthV2Repository,
   createDrizzleConfigRepository,
+  createDrizzleDynamicAcademicRepository,
   createDrizzleFacultyRepository,
+  createDrizzleFeedbackRepository,
   createDrizzleImportRepository,
   createDrizzleLeadershipRepository,
+  createDrizzleNotificationRepository,
   createDrizzlePublicRepository,
   createDrizzleRbacRepository,
   createDrizzleStudentRepository,
   type AcademicRepository,
   type AdminRepository,
   type AdministrationRepository,
+  type AttendanceWorkflowRepository,
   type AuthRepository,
+  type AuthV2Repository,
   type ConfigRepository,
+  type DynamicAcademicRepository,
   type FacultyRepository,
+  type FeedbackRepository,
   type ImportRepository,
   type LeadershipRepository,
+  type NotificationRepository,
   type PublicRepository,
   type RbacRepository,
   type StudentRepository,
@@ -37,15 +51,20 @@ import { ApiError } from "../middleware/error-handler.ts";
 export interface RepositoryBundle {
   publicRepo: PublicRepository;
   authRepo: AuthRepository;
+  authV2Repo: AuthV2Repository;
   rbacRepo: RbacRepository;
   adminRepo: AdminRepository;
   administrationRepo: AdministrationRepository;
   academicRepo: AcademicRepository;
+  dynamicAcademicRepo: DynamicAcademicRepository;
   studentRepo: StudentRepository;
   facultyRepo: FacultyRepository;
   leadershipRepo: LeadershipRepository;
   configRepo: ConfigRepository;
   importRepo: ImportRepository;
+  feedbackRepo: FeedbackRepository;
+  attendanceWorkflowRepo: AttendanceWorkflowRepository;
+  notificationRepo: NotificationRepository;
 }
 
 export type DatabaseResolution =
@@ -60,15 +79,20 @@ export interface DatabaseService {
 export interface InjectedRepositories {
   publicRepo?: PublicRepository;
   authRepo?: AuthRepository;
+  authV2Repo?: AuthV2Repository;
   rbacRepo?: RbacRepository;
   adminRepo?: AdminRepository;
   administrationRepo?: AdministrationRepository;
   academicRepo?: AcademicRepository;
+  dynamicAcademicRepo?: DynamicAcademicRepository;
   studentRepo?: StudentRepository;
   facultyRepo?: FacultyRepository;
   leadershipRepo?: LeadershipRepository;
   configRepo?: ConfigRepository;
   importRepo?: ImportRepository;
+  feedbackRepo?: FeedbackRepository;
+  attendanceWorkflowRepo?: AttendanceWorkflowRepository;
+  notificationRepo?: NotificationRepository;
 }
 
 /**
@@ -90,6 +114,9 @@ export function createDatabaseService(
     const authRepo = isRepo
       ? undefined
       : (injected as InjectedRepositories).authRepo;
+    const authV2Repo = isRepo
+      ? undefined
+      : (injected as InjectedRepositories).authV2Repo;
     const rbacRepo = isRepo
       ? undefined
       : (injected as InjectedRepositories).rbacRepo;
@@ -102,6 +129,9 @@ export function createDatabaseService(
     const academicRepo = isRepo
       ? undefined
       : (injected as InjectedRepositories).academicRepo;
+    const dynamicAcademicRepo = isRepo
+      ? undefined
+      : (injected as InjectedRepositories).dynamicAcademicRepo;
     const studentRepo = isRepo
       ? undefined
       : (injected as InjectedRepositories).studentRepo;
@@ -117,6 +147,15 @@ export function createDatabaseService(
     const importRepo = isRepo
       ? undefined
       : (injected as InjectedRepositories).importRepo;
+    const feedbackRepo = isRepo
+      ? undefined
+      : (injected as InjectedRepositories).feedbackRepo;
+    const attendanceWorkflowRepo = isRepo
+      ? undefined
+      : (injected as InjectedRepositories).attendanceWorkflowRepo;
+    const notificationRepo = isRepo
+      ? undefined
+      : (injected as InjectedRepositories).notificationRepo;
 
     if (publicRepo) {
       return {
@@ -127,15 +166,20 @@ export function createDatabaseService(
             repos: {
               publicRepo,
               authRepo: authRepo as AuthRepository,
+              authV2Repo: authV2Repo as AuthV2Repository,
               rbacRepo: rbacRepo as RbacRepository,
               adminRepo: adminRepo as AdminRepository,
               administrationRepo: administrationRepo as AdministrationRepository,
               academicRepo: academicRepo as AcademicRepository,
+              dynamicAcademicRepo: dynamicAcademicRepo as DynamicAcademicRepository,
               studentRepo: studentRepo as StudentRepository,
               facultyRepo: facultyRepo as FacultyRepository,
               leadershipRepo: leadershipRepo as LeadershipRepository,
               configRepo: configRepo as ConfigRepository,
               importRepo: importRepo as ImportRepository,
+              feedbackRepo: feedbackRepo as FeedbackRepository,
+              attendanceWorkflowRepo: attendanceWorkflowRepo as AttendanceWorkflowRepository,
+              notificationRepo: notificationRepo as NotificationRepository,
             },
             close: async () => {},
           };
@@ -162,19 +206,24 @@ export function createDatabaseService(
         const handle = createDb(connectionString, { maxConnections: 5 });
         const publicRepo = createDrizzlePublicRepository(handle.db);
         const authRepo = createDrizzleAuthRepository(handle.db);
+        const authV2Repo = createDrizzleAuthV2Repository(handle.db);
         const rbacRepo = createDrizzleRbacRepository(handle.db);
         const adminRepo = createDrizzleAdminRepository(handle.db);
         const administrationRepo = createDrizzleAdministrationRepository(handle.db);
         const academicRepo = createDrizzleAcademicRepository(handle.db);
+        const dynamicAcademicRepo = createDrizzleDynamicAcademicRepository(handle.db);
         const studentRepo = createDrizzleStudentRepository(handle.db);
         const facultyRepo = createDrizzleFacultyRepository(handle.db);
         const leadershipRepo = createDrizzleLeadershipRepository(handle.db);
         const configRepo = createDrizzleConfigRepository(handle.db);
         const importRepo = createDrizzleImportRepository(handle.db);
+        const feedbackRepo = createDrizzleFeedbackRepository(handle.db);
+        const attendanceWorkflowRepo = createDrizzleAttendanceWorkflowRepository(handle.db);
+        const notificationRepo = createDrizzleNotificationRepository(handle.db);
         return {
           status: "connected",
           repository: publicRepo,
-          repos: { publicRepo, authRepo, rbacRepo, adminRepo, administrationRepo, academicRepo, studentRepo, facultyRepo, leadershipRepo, configRepo, importRepo },
+          repos: { publicRepo, authRepo, authV2Repo, rbacRepo, adminRepo, administrationRepo, academicRepo, dynamicAcademicRepo, studentRepo, facultyRepo, leadershipRepo, configRepo, importRepo, feedbackRepo, attendanceWorkflowRepo, notificationRepo },
           close: handle.close,
         };
       } catch {
@@ -220,6 +269,17 @@ function extractPgErrorCode(err: unknown): string | null {
 export function mapDatabaseError(err: unknown): ApiError | null {
   if (err instanceof ApiError) return err;
 
+  if (err instanceof DynamicAcademicDomainError) {
+    if (err.code === "NOT_FOUND") return new ApiError(404, "NOT_FOUND", err.message);
+    if (err.code === "CONFLICT" || err.code === "HAS_DEPENDENTS") {
+      const details = err.details
+        ? Object.fromEntries(Object.entries(err.details).map(([k, v]) => [k, String(v)]))
+        : undefined;
+      return new ApiError(409, "CONFLICT", err.message, details);
+    }
+    return new ApiError(400, "VALIDATION_ERROR", err.message);
+  }
+
   if (err instanceof AcademicDomainError) {
     if (err.code === "NOT_FOUND") return new ApiError(404, "NOT_FOUND", err.message);
     if (err.code === "CONFLICT" || err.code === "HAS_DEPENDENTS") {
@@ -229,6 +289,29 @@ export function mapDatabaseError(err: unknown): ApiError | null {
   }
 
   if (err instanceof AdministrationDomainError) {
+    if (err.code === "NOT_FOUND") return new ApiError(404, "NOT_FOUND", err.message);
+    if (err.code === "CONFLICT") return new ApiError(409, "CONFLICT", err.message);
+    if (err.code === "FORBIDDEN") return new ApiError(403, "FORBIDDEN", err.message);
+    return new ApiError(400, "VALIDATION_ERROR", err.message);
+  }
+
+  if (err instanceof AuthV2DomainError) {
+    if (err.code === "NOT_FOUND") return new ApiError(404, "NOT_FOUND", err.message);
+    if (err.code === "CONFLICT") return new ApiError(409, "CONFLICT", err.message);
+    if (err.code === "FORBIDDEN") return new ApiError(403, "FORBIDDEN", err.message);
+    if (err.code === "UNAUTHORIZED") return new ApiError(401, "UNAUTHORIZED", err.message);
+    if (err.code === "RATE_LIMITED") return new ApiError(429, "RATE_LIMITED", err.message);
+    return new ApiError(400, "VALIDATION_ERROR", err.message);
+  }
+
+  if (err instanceof FeedbackDomainError) {
+    if (err.code === "NOT_FOUND") return new ApiError(404, "NOT_FOUND", err.message);
+    if (err.code === "CONFLICT") return new ApiError(409, "CONFLICT", err.message);
+    if (err.code === "FORBIDDEN") return new ApiError(403, "FORBIDDEN", err.message);
+    return new ApiError(400, "VALIDATION_ERROR", err.message);
+  }
+
+  if (err instanceof AttendanceWorkflowError) {
     if (err.code === "NOT_FOUND") return new ApiError(404, "NOT_FOUND", err.message);
     if (err.code === "CONFLICT") return new ApiError(409, "CONFLICT", err.message);
     if (err.code === "FORBIDDEN") return new ApiError(403, "FORBIDDEN", err.message);

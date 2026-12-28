@@ -1,4 +1,4 @@
-import type { PublicCourse } from "@ddr/contracts";
+import type { PublicCourse, PublicDynamicCourseDetail } from "@ddr/contracts";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
@@ -23,6 +23,7 @@ export function CourseDetailScreen({ slug }: { slug: string }) {
   const { theme, font } = useAppTheme();
   const { isTablet } = useResponsive();
   const [course, setCourse] = useState<PublicCourse | null>(null);
+  const [dynDetail, setDynDetail] = useState<PublicDynamicCourseDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,8 +36,36 @@ export function CourseDetailScreen({ slug }: { slug: string }) {
     setLoading(true);
     setError(null);
     try {
-      const found = await publicApi.fetchCourseBySlug(slug);
-      setCourse(found);
+      const dyn = await publicApi.fetchDynamicCourseDetail(slug);
+      if (dyn) {
+        setDynDetail(dyn);
+        setCourse({
+          id: dyn.id,
+          collegeSlug:
+            dyn.collegeSlug === "paramedical" ||
+            dyn.collegeSlug === "nursing" ||
+            dyn.collegeSlug === "physiotherapy"
+              ? dyn.collegeSlug
+              : "paramedical",
+          slug: dyn.slug,
+          title: dyn.title,
+          level: dyn.level,
+          durationText:
+            dyn.durationText ??
+            (dyn.durationValue && dyn.durationUnit
+              ? `${dyn.durationValue} ${dyn.durationUnit}`
+              : null),
+          intakeText: dyn.intakeText,
+          eligibilityText: dyn.eligibilityText,
+          summary: dyn.summary,
+          syllabusHighlights: dyn.syllabusHighlights,
+          isPublished: true,
+        });
+      } else {
+        setDynDetail(null);
+        const found = await publicApi.fetchCourseBySlug(slug);
+        setCourse(found);
+      }
     } catch {
       setError("Unable to load course details right now.");
     } finally {
@@ -158,6 +187,61 @@ export function CourseDetailScreen({ slug }: { slug: string }) {
             </AppCard>
           )}
         </View>
+
+        {dynDetail && dynDetail.curriculumYears.length > 0 ? (
+          <View style={{ gap: 12 }}>
+            <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
+              Curriculum & Subjects
+            </Text>
+            {dynDetail.curriculumYears.map((yr) => (
+              <AppCard key={yr.id} tone="pure" style={{ gap: 8 }}>
+                <Text style={{ color: theme.colors.onSurface, fontSize: 15, ...font("displayBold") }}>
+                  Year {yr.yearNumber}: {yr.yearTitle}
+                </Text>
+                {yr.semesters.map((sm) => (
+                  <View key={sm.id} style={{ gap: 4, paddingLeft: 6 }}>
+                    <Text style={{ color: theme.colors.primary, fontSize: 13, ...font("bodyBold") }}>
+                      Semester {sm.semesterNumber}: {sm.semesterName}
+                    </Text>
+                    {sm.subjects.map((sub) => (
+                      <Text key={sub.id} style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyRegular") }}>
+                        • {sub.code} — {sub.title} ({sub.subjectType})
+                      </Text>
+                    ))}
+                  </View>
+                ))}
+                {yr.subjects.map((sub) => (
+                  <Text key={sub.id} style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyRegular") }}>
+                    • {sub.code} — {sub.title} ({sub.subjectType})
+                  </Text>
+                ))}
+              </AppCard>
+            ))}
+          </View>
+        ) : null}
+
+        {dynDetail && dynDetail.training.length > 0 ? (
+          <View style={{ gap: 10 }}>
+            <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
+              Training & Internship
+            </Text>
+            {dynDetail.training.map((t) => (
+              <AppCard key={t.id} tone="pure" style={{ gap: 4 }}>
+                <Text style={{ color: theme.colors.primary, fontSize: 11.5, ...font("bodyBold") }}>
+                  {t.trainingType}
+                </Text>
+                <Text style={{ color: theme.colors.onSurface, fontSize: 14.5, ...font("displayBold") }}>
+                  {t.trainingTitle}
+                </Text>
+                {t.trainingDescription ? (
+                  <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyRegular") }}>
+                    {t.trainingDescription}
+                  </Text>
+                ) : null}
+              </AppCard>
+            ))}
+          </View>
+        ) : null}
 
         <AppButton
           label="Enquire About This Course"

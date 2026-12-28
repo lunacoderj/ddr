@@ -153,7 +153,7 @@ async function seedSyntheticActors(client: PGlite) {
   const superAdmin2 = await insertUser("Synthetic SA Two", "+919000000002", "sa2@test.local", "super_admin", null, false);
   const principal = await insertUser("Synthetic Principal", "+919000000003", "prin@test.local", "principal", null, false);
   const accountant = await insertUser("Synthetic Accountant", "+919000000004", "acc@test.local", "accountant", "paramedical", false);
-  const faculty = await insertUser("Synthetic Faculty", "+919000000005", "fac@test.local", "faculty", "nursing", false);
+  const faculty = await insertUser("Synthetic Attendant", "+919000000005", "fac@test.local", "attendant", "nursing", false);
   const studentUser = await insertUser("Synthetic Student", "+919000000006", "stu@test.local", "student", "nursing", false);
 
   await client.query(

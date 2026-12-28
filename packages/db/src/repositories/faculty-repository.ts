@@ -464,6 +464,9 @@ async function fetchFacultyDetail(
     full_name: string;
     designation: string;
     qualification: string | null;
+    gender: string | null;
+    teaching_experience_years: number | null;
+    experience_summary: string | null;
     photo_url: string | null;
     email: string | null;
     primary_mobile: string | null;
@@ -485,6 +488,9 @@ async function fetchFacultyDetail(
       fp.full_name,
       fp.designation,
       fp.qualification,
+      fp.gender,
+      fp.teaching_experience_years,
+      fp.experience_summary,
       fp.photo_url,
       up.email,
       up.primary_mobile,
@@ -684,6 +690,9 @@ async function fetchFacultyDetail(
     fullName: base.full_name,
     designation: base.designation,
     qualification: base.qualification,
+    gender: base.gender,
+    teachingExperienceYears: base.teaching_experience_years,
+    experienceSummary: base.experience_summary,
     photoUrl: base.photo_url,
     email: base.email,
     primaryMobile: base.primary_mobile,
@@ -841,6 +850,9 @@ export function createDrizzleFacultyRepository(rawDb: unknown): FacultyRepositor
         full_name: string;
         designation: string;
         qualification: string | null;
+        gender: string | null;
+        teaching_experience_years: number | null;
+        experience_summary: string | null;
         college_slug: CollegeSlug;
         college_name: string;
         department_id: string | null;
@@ -861,6 +873,9 @@ export function createDrizzleFacultyRepository(rawDb: unknown): FacultyRepositor
           fp.full_name,
           fp.designation,
           fp.qualification,
+          fp.gender,
+          fp.teaching_experience_years,
+          fp.experience_summary,
           col.slug AS college_slug,
           col.name AS college_name,
           fp.department_id,
@@ -897,6 +912,9 @@ export function createDrizzleFacultyRepository(rawDb: unknown): FacultyRepositor
         fullName: r.full_name,
         designation: r.designation,
         qualification: r.qualification,
+        gender: r.gender,
+        teachingExperienceYears: r.teaching_experience_years,
+        experienceSummary: r.experience_summary,
         collegeSlug: r.college_slug,
         collegeName: r.college_name,
         departmentId: r.department_id,
@@ -931,11 +949,6 @@ export function createDrizzleFacultyRepository(rawDb: unknown): FacultyRepositor
     },
 
     async registerFaculty(input: RegisterFacultyInput, actor: AuthSessionUser, meta: RequestMeta) {
-      const phoneE164 = normalizeIndianPhoneE164(input.phone);
-      if (!phoneE164) {
-        throw new FacultyDomainError("VALIDATION_ERROR", "Invalid 10-digit Indian mobile number.");
-      }
-
       const facultyId = await db.transaction(async (tx) => {
         const [college] = await tx
           .select()
@@ -958,62 +971,23 @@ export function createDrizzleFacultyRepository(rawDb: unknown): FacultyRepositor
           );
         }
 
-        const [dupMobile] = await tx
-          .select({ id: userProfiles.id })
-          .from(userProfiles)
-          .where(eq(userProfiles.primaryMobile, phoneE164))
-          .limit(1);
-        if (dupMobile) {
-          throw new FacultyDomainError(
-            "CONFLICT",
-            "This mobile number is already registered to another account.",
-          );
-        }
-
         const isActive = input.initialStatus === "active";
 
-        const [user] = await tx
-          .insert(userProfiles)
-          .values({
-            fullName: input.fullName,
-            email: input.email ?? null,
-            primaryMobile: phoneE164,
-            accountStatus: input.initialStatus,
-            activatedAt: isActive ? new Date() : null,
-          })
-          .returning({ id: userProfiles.id });
-        const userId = user!.id;
-
-        await tx.insert(userRoleAssignments).values({
-          userId,
-          role: "faculty",
-          isActive: true,
-          assignedByUserId: actor.userId,
-        });
-        await tx.insert(userCollegeAssignments).values({
-          userId,
-          collegeId: college.id,
-          isPrimary: true,
-          isActive: true,
-        });
-        await tx.insert(userMobileNumbers).values({
-          userId,
-          mobileE164: phoneE164,
-          isPrimary: true,
-          isVerified: true,
-          verifiedAt: new Date(),
-        });
-
+        // Faculty is a non-login academic profile ONLY:
+        // NO user_profiles login account, NO user_role_assignments, NO credentials.
         const [faculty] = await tx
           .insert(facultyProfiles)
           .values({
-            userId,
+            userId: null,
             collegeId: college.id,
             departmentId: input.departmentId ?? null,
             employeeCode: input.employeeCode,
             fullName: input.fullName,
             designation: input.designation,
             qualification: input.qualification ?? null,
+            gender: input.gender?.trim() || null,
+            teachingExperienceYears: input.teachingExperienceYears ?? null,
+            experienceSummary: input.experienceSummary?.trim() || null,
             photoUrl: input.photoUrl?.trim() || null,
             isActive,
             isPublicListed: input.isPublicListed,
@@ -1049,14 +1023,6 @@ export function createDrizzleFacultyRepository(rawDb: unknown): FacultyRepositor
           );
         }
 
-        await tx.insert(accountStatusHistory).values({
-          userId,
-          previousStatus: null,
-          newStatus: input.initialStatus,
-          reason: "Initial faculty registration",
-          changedByUserId: actor.userId,
-        });
-
         await tx.insert(auditLogs).values({
           requestId: meta.requestId,
           actorUserId: actor.userId,
@@ -1070,6 +1036,7 @@ export function createDrizzleFacultyRepository(rawDb: unknown): FacultyRepositor
             collegeSlug: college.slug,
             departmentId: input.departmentId ?? null,
             status: input.initialStatus,
+            nonLoginAcademicProfile: true,
             courseAssignmentsCount: input.courseAssignments.length,
             hasClassTeacherAssignment: Boolean(input.classTeacherAssignment),
           },
@@ -1100,6 +1067,13 @@ export function createDrizzleFacultyRepository(rawDb: unknown): FacultyRepositor
             ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
             ...(input.designation !== undefined ? { designation: input.designation } : {}),
             ...(input.qualification !== undefined ? { qualification: input.qualification } : {}),
+            ...(input.gender !== undefined ? { gender: input.gender?.trim() || null } : {}),
+            ...(input.teachingExperienceYears !== undefined
+              ? { teachingExperienceYears: input.teachingExperienceYears }
+              : {}),
+            ...(input.experienceSummary !== undefined
+              ? { experienceSummary: input.experienceSummary?.trim() || null }
+              : {}),
             ...(input.photoUrl !== undefined ? { photoUrl: input.photoUrl?.trim() || null } : {}),
             ...(input.isPublicListed !== undefined ? { isPublicListed: input.isPublicListed } : {}),
           })

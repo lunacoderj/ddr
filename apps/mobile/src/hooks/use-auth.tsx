@@ -1,10 +1,14 @@
 import { ApiClientError, createApiClient } from "@ddr/api-client";
 import type {
+  ActivationCompleteInput,
+  ActivationStartInput,
+  ActivationStartResponse,
+  ActivationVerifyEmailInput,
   AuthSessionUser,
   AuthTokenResponse,
-  RequestOtpInput,
-  RequestOtpResponse,
-  VerifyOtpInput,
+  PasswordLoginInput,
+  PasswordResetConfirmInput,
+  PasswordResetRequestInput,
 } from "@ddr/contracts";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { mobileConfig } from "@/lib/config";
@@ -17,29 +21,50 @@ interface SessionState {
   user: AuthSessionUser;
 }
 
+type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
 interface MobileAuthContextValue {
   user: AuthSessionUser | null;
   accessToken: string | null;
+  apiClient: ReturnType<typeof createApiClient> | null;
   isBackendConfigured: boolean;
-  requestOtp: (
-    input: RequestOtpInput,
+  loginWithPassword: (input: PasswordLoginInput) => Promise<ActionResult<AuthTokenResponse>>;
+  activationStart: (input: ActivationStartInput) => Promise<ActionResult<ActivationStartResponse>>;
+  activationVerifyEmail: (
+    input: ActivationVerifyEmailInput,
+  ) => Promise<ActionResult<{ emailVerified: true }>>;
+  activationComplete: (
+    input: ActivationCompleteInput,
+  ) => Promise<ActionResult<{ activated: true; message: string }>>;
+  passwordResetRequest: (
+    input: PasswordResetRequestInput,
   ) => Promise<
-    { ok: true; data: RequestOtpResponse } | { ok: false; error: string }
+    ActionResult<{
+      message: string;
+      emailChallengeId: string;
+      expiresAtIso: string;
+      devPreviewCode?: string;
+    }>
   >;
-  verifyOtp: (
-    input: VerifyOtpInput,
-  ) => Promise<
-    { ok: true; data: AuthTokenResponse } | { ok: false; error: string }
-  >;
+  passwordResetConfirm: (
+    input: PasswordResetConfirmInput,
+  ) => Promise<ActionResult<{ reset: true; revokedSessions: number }>>;
   logout: () => Promise<void>;
 }
 
 const MobileAuthContext = createContext<MobileAuthContextValue | null>(null);
 
+function wrapErr(err: unknown, fallback: string) {
+  if (err instanceof ApiClientError) {
+    return { ok: false as const, error: err.message };
+  }
+  return { ok: false as const, error: fallback };
+}
+
 /**
  * Mobile auth session provider (Expo Go compatible — zero extra native deps).
- * Uses in-memory session storage in Phase 5; migrate token storage to
- * `expo-secure-store` (Android Keystore) before production builds.
+ * Strictly in-memory session storage (zero AsyncStorage secret persistence).
+ * Migrate token storage to `expo-secure-store` (Android Keystore) before production APK builds.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionState | null>(null);
@@ -53,35 +78,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [session?.accessToken]);
 
-  const requestOtp = useCallback(
-    async (input: RequestOtpInput) => {
-      if (!client) {
-        return {
-          ok: false as const,
-          error:
-            "Backend authentication is not configured yet (set EXPO_PUBLIC_API_BASE_URL). No mock login is permitted.",
-        };
-      }
-      try {
-        const res = await client.authRequestOtp(input);
-        return { ok: true as const, data: res.data };
-      } catch (err) {
-        if (err instanceof ApiClientError) {
-          return { ok: false as const, error: err.message };
-        }
-        return { ok: false as const, error: "Unable to reach the authentication service." };
-      }
-    },
-    [client],
-  );
+  const notConfigured =
+    "Backend authentication is not configured yet (set EXPO_PUBLIC_API_BASE_URL). No mock login is permitted.";
 
-  const verifyOtp = useCallback(
-    async (input: VerifyOtpInput) => {
-      if (!client) {
-        return { ok: false as const, error: "Backend authentication is not configured yet." };
-      }
+  const loginWithPassword = useCallback(
+    async (input: PasswordLoginInput) => {
+      if (!client) return { ok: false as const, error: notConfigured };
       try {
-        const res = await client.authVerifyOtp({ ...input, platform: "android" });
+        const res = await client.authV2Login({ ...input, platform: "android" });
         setSession({
           accessToken: res.data.accessToken,
           refreshToken: res.data.refreshToken,
@@ -91,10 +95,72 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         return { ok: true as const, data: res.data };
       } catch (err) {
-        if (err instanceof ApiClientError) {
-          return { ok: false as const, error: err.message };
-        }
-        return { ok: false as const, error: "Unable to verify OTP right now." };
+        return wrapErr(err, "Unable to sign in right now.");
+      }
+    },
+    [client],
+  );
+
+  const activationStart = useCallback(
+    async (input: ActivationStartInput) => {
+      if (!client) return { ok: false as const, error: notConfigured };
+      try {
+        const res = await client.authV2ActivateStart(input);
+        return { ok: true as const, data: res.data };
+      } catch (err) {
+        return wrapErr(err, "Unable to start account activation.");
+      }
+    },
+    [client],
+  );
+
+  const activationVerifyEmail = useCallback(
+    async (input: ActivationVerifyEmailInput) => {
+      if (!client) return { ok: false as const, error: notConfigured };
+      try {
+        const res = await client.authV2ActivateVerifyEmail(input);
+        return { ok: true as const, data: res.data };
+      } catch (err) {
+        return wrapErr(err, "Unable to verify email code.");
+      }
+    },
+    [client],
+  );
+
+  const activationComplete = useCallback(
+    async (input: ActivationCompleteInput) => {
+      if (!client) return { ok: false as const, error: notConfigured };
+      try {
+        const res = await client.authV2ActivateComplete(input);
+        return { ok: true as const, data: res.data };
+      } catch (err) {
+        return wrapErr(err, "Unable to complete account activation.");
+      }
+    },
+    [client],
+  );
+
+  const passwordResetRequest = useCallback(
+    async (input: PasswordResetRequestInput) => {
+      if (!client) return { ok: false as const, error: notConfigured };
+      try {
+        const res = await client.authV2PasswordResetRequest(input);
+        return { ok: true as const, data: res.data };
+      } catch (err) {
+        return wrapErr(err, "Unable to request password reset.");
+      }
+    },
+    [client],
+  );
+
+  const passwordResetConfirm = useCallback(
+    async (input: PasswordResetConfirmInput) => {
+      if (!client) return { ok: false as const, error: notConfigured };
+      try {
+        const res = await client.authV2PasswordResetConfirm(input);
+        return { ok: true as const, data: res.data };
+      } catch (err) {
+        return wrapErr(err, "Unable to reset password.");
       }
     },
     [client],
@@ -112,9 +178,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user: session?.user ?? null,
         accessToken: session?.accessToken ?? null,
+        apiClient: client,
         isBackendConfigured: mobileConfig.isBackendConfigured,
-        requestOtp,
-        verifyOtp,
+        loginWithPassword,
+        activationStart,
+        activationVerifyEmail,
+        activationComplete,
+        passwordResetRequest,
+        passwordResetConfirm,
         logout,
       }}
     >

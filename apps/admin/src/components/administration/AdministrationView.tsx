@@ -50,11 +50,13 @@ import {
   TEXTAREA_CLASS,
 } from "@/components/students/student-ui";
 import { useAdminAuth } from "@/lib/admin-auth-context";
+import { AccountProvisioningTab } from "./AccountProvisioningTab";
 
-type AdminTab = "overview" | "users" | "sessions" | "devices" | "mobiles" | "colleges";
+type AdminTab = "overview" | "users" | "sessions" | "devices" | "mobiles" | "colleges" | "provisioning";
 
 const TABS: readonly { id: AdminTab; label: string }[] = [
   { id: "overview", label: "Overview & Posture" },
+  { id: "provisioning", label: "Auth V2 Provisioning" },
   { id: "users", label: "Users & Access" },
   { id: "sessions", label: "Active Sessions" },
   { id: "devices", label: "Devices" },
@@ -66,7 +68,7 @@ const ROLE_OPTIONS: readonly UserRole[] = [
   "super_admin",
   "principal",
   "accountant",
-  "faculty",
+  "attendant",
   "student",
 ];
 
@@ -965,6 +967,9 @@ export function AdministrationView() {
           </div>
         ) : null
       ) : null}
+
+      {/* AUTH V2 PROVISIONING TAB */}
+      {tab === "provisioning" ? <AccountProvisioningTab /> : null}
 
       {/* USERS TAB */}
       {tab === "users" ? (

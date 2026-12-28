@@ -1,5 +1,14 @@
-import { COLLEGE_LABELS, ROLE_LABELS, type UserRole } from "@ddr/contracts";
+import {
+  ATTENDANCE_MODE_LABELS,
+  ATTENDANCE_SESSION_SLOT_LABELS,
+  ATTENDANCE_SESSION_STATUS_LABELS,
+  COLLEGE_LABELS,
+  ROLE_LABELS,
+  type NotificationItem,
+  type UserRole,
+} from "@ddr/contracts";
 import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { AppButton } from "@/components/app-button";
 import { AppCard } from "@/components/app-card";
@@ -11,9 +20,9 @@ import { useAuth } from "@/hooks/use-auth";
 const SLUG_TO_ROLE: Record<string, UserRole> = {
   "super-admin": "super_admin",
   principal: "principal",
-  faculty: "faculty",
-  student: "student",
   accountant: "accountant",
+  attendant: "attendant",
+  student: "student",
 };
 
 /**
@@ -23,9 +32,67 @@ const SLUG_TO_ROLE: Record<string, UserRole> = {
 export default function MobilePortalShellScreen() {
   const { role } = useLocalSearchParams<{ role: string }>();
   const { theme, font } = useAppTheme();
-  const { user, logout } = useAuth();
+  const { user, apiClient, logout } = useAuth();
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [studentDaily, setStudentDaily] = useState<
+    Array<{
+      sessionId: string;
+      sessionDate: string;
+      sessionSlot: string | null;
+      sessionStatus: string;
+      studentStatus: string | null;
+      notice: string | null;
+    }>
+  >([]);
+  const [attendantSummary, setAttendantSummary] = useState<{
+    collegeName: string;
+    modeLabel: string;
+    date: string;
+    sectionCount: number;
+  } | null>(null);
+  const [principalSummary, setPrincipalSummary] = useState<{
+    notGiven: number;
+    pendingCorrections: number;
+    locked: number;
+  } | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const expectedRole = SLUG_TO_ROLE[role ?? ""];
+
+  const loadRoleData = useCallback(async () => {
+    if (!user || !apiClient || !expectedRole || !user.roles.includes(expectedRole)) return;
+    setSyncError(null);
+    try {
+      const notifRes = await apiClient.listMyNotifications({ limit: 10 });
+      setNotifications(notifRes.data.items);
+
+      if (expectedRole === "student") {
+        const res = await apiClient.getStudentDailyAttendance();
+        setStudentDaily(res.data.slice(0, 10));
+      } else if (expectedRole === "attendant") {
+        const res = await apiClient.getAttendantDashboard();
+        setAttendantSummary({
+          collegeName: res.data.college.name,
+          modeLabel: ATTENDANCE_MODE_LABELS[res.data.rule.mode],
+          date: res.data.date,
+          sectionCount: res.data.sections.length,
+        });
+      } else if (expectedRole === "principal") {
+        const res = await apiClient.getPrincipalAttendanceOverview();
+        setPrincipalSummary({
+          notGiven: res.data.attendanceNotGivenCount,
+          pendingCorrections: res.data.pendingCorrectionsCount,
+          locked: res.data.lockedSessionsCount,
+        });
+      }
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : "Unable to sync live attendance data.");
+    }
+  }, [user, apiClient, expectedRole]);
+
+  useEffect(() => {
+    void loadRoleData();
+  }, [loadRoleData]);
 
   if (!user) {
     return (
@@ -112,14 +179,98 @@ export default function MobilePortalShellScreen() {
           Colleges:{" "}
           {user.collegeSlugs.length > 0
             ? user.collegeSlugs.map((s) => COLLEGE_LABELS[s]).join(", ")
-            : "Platform-wide / Pending assignment"}
+            : expectedRole === "principal"
+              ? "All 3 Colleges"
+              : "Platform-wide / Pending assignment"}
         </Text>
-        <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, ...font("bodyRegular") }}>
-          Full role-specific dashboards open in later phases.
-        </Text>
+        {syncError ? (
+          <Text style={{ color: theme.colors.error, fontSize: 12.5, ...font("bodyMedium") }}>
+            {syncError}
+          </Text>
+        ) : null}
       </AppCard>
 
+      {expectedRole === "student" ? (
+        <AppCard tone="pure" style={{ padding: 18, gap: 10 }}>
+          <Text style={{ color: theme.colors.onSurface, fontSize: 15.5, ...font("displayBold") }}>
+            Morning &amp; Afternoon Attendance
+          </Text>
+          {studentDaily.length === 0 ? (
+            <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyRegular") }}>
+              No daily attendance sessions recorded yet.
+            </Text>
+          ) : (
+            studentDaily.map((s) => (
+              <View key={s.sessionId} style={{ paddingVertical: 6, borderBottomWidth: 0.5, borderBottomColor: theme.colors.outlineVariant }}>
+                <Text style={{ color: theme.colors.onSurface, fontSize: 13, ...font("bodyBold") }}>
+                  {s.sessionDate} ·{" "}
+                  {s.sessionSlot ? ATTENDANCE_SESSION_SLOT_LABELS[s.sessionSlot as "morning" | "afternoon"] : "Session"}
+                </Text>
+                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, ...font("bodyRegular") }}>
+                  {s.sessionStatus === "attendance_not_given"
+                    ? ATTENDANCE_SESSION_STATUS_LABELS.attendance_not_given + " (Not Absent)"
+                    : `Status: ${s.studentStatus ?? "Pending"}`}
+                </Text>
+              </View>
+            ))
+          )}
+        </AppCard>
+      ) : null}
+
+      {expectedRole === "attendant" && attendantSummary ? (
+        <AppCard tone="pure" style={{ padding: 18, gap: 6 }}>
+          <Text style={{ color: theme.colors.onSurface, fontSize: 15.5, ...font("displayBold") }}>
+            Attendant Attendance Desk
+          </Text>
+          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, ...font("bodyRegular") }}>
+            College: {attendantSummary.collegeName}
+          </Text>
+          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, ...font("bodyRegular") }}>
+            Active Rule: {attendantSummary.modeLabel}
+          </Text>
+          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyRegular") }}>
+            Date: {attendantSummary.date} · {attendantSummary.sectionCount} section(s) assigned
+          </Text>
+        </AppCard>
+      ) : null}
+
+      {expectedRole === "principal" && principalSummary ? (
+        <AppCard tone="pure" style={{ padding: 18, gap: 6 }}>
+          <Text style={{ color: theme.colors.onSurface, fontSize: 15.5, ...font("displayBold") }}>
+            Principal Attendance Overview
+          </Text>
+          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, ...font("bodyRegular") }}>
+            Attendance Not Given: {principalSummary.notGiven}
+          </Text>
+          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, ...font("bodyRegular") }}>
+            Pending Correction Approvals: {principalSummary.pendingCorrections}
+          </Text>
+          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, ...font("bodyRegular") }}>
+            Locked Sessions: {principalSummary.locked}
+          </Text>
+        </AppCard>
+      ) : null}
+
+      {notifications.length > 0 ? (
+        <AppCard tone="pure" style={{ padding: 18, gap: 8 }}>
+          <Text style={{ color: theme.colors.onSurface, fontSize: 15, ...font("displayBold") }}>
+            Recent Notifications ({notifications.filter((n) => !n.isRead).length} unread)
+          </Text>
+          {notifications.slice(0, 5).map((n) => (
+            <View key={n.id} style={{ paddingVertical: 4 }}>
+              <Text style={{ color: theme.colors.onSurface, fontSize: 13, ...font("bodyBold") }}>
+                {n.title}
+              </Text>
+              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, ...font("bodyRegular") }}>
+                {n.body}
+              </Text>
+            </View>
+          ))}
+        </AppCard>
+      ) : null}
+
       <View style={{ gap: 10 }}>
+        <AppButton label="Refresh Live Status" variant="secondary" onPress={() => void loadRoleData()} />
         <AppButton
           label="Explore Public Campus"
           variant="secondary"

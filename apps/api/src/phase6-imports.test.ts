@@ -152,7 +152,7 @@ describe("Phase 6 Stage 8: Bulk Import & Import History API (LOCAL/OFFLINE PGlit
       await mkUser("TEST_SA", "+919400000001", "super_admin", null, true);
       await mkUser("TEST_PR", "+919400000002", "principal", null);
       await mkUser("TEST_ACCT", "+919400000003", "accountant", cols.nursing!);
-      await mkUser("TEST_FAC", "+919400000004", "faculty", cols.nursing!);
+      await mkUser("TEST_FAC", "+919400000004", "attendant", cols.nursing!);
       const existingStuUid = await mkUser("EXISTING_STU", "+919400000005", "student", cols.nursing!);
 
       await client.query(

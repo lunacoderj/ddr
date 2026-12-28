@@ -53,6 +53,9 @@ export const ServerEnvSchema = z
     CORS_ALLOWED_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001"),
 
     DATABASE_URL: z.string().optional(),
+    // Reserved / UNUSED by runtime: backend connects directly to PostgreSQL via DATABASE_URL
+    // (or Hyperdrive), authenticates via Firebase Auth, and stores media in Cloudflare R2.
+    // Do NOT configure SUPABASE_SERVICE_ROLE_KEY in Worker staging/production secrets.
     SUPABASE_URL: z.string().optional(),
     SUPABASE_ANON_KEY: z.string().optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
@@ -78,6 +81,12 @@ export const ServerEnvSchema = z
     EMAIL_FROM: z.string().optional(),
     EMAIL_API_KEY: z.string().optional(),
 
+    // Firebase Auth server-only configuration (NEVER expose private key to browser/mobile!)
+    FIREBASE_WEB_API_KEY: z.string().optional(),
+    FIREBASE_PROJECT_ID: z.string().optional(),
+    FIREBASE_CLIENT_EMAIL: z.string().optional(),
+    FIREBASE_PRIVATE_KEY: z.string().optional(),
+
     PAYMENT_PROVIDER: PaymentProviderSchema.default("unconfigured"),
     RAZORPAY_KEY_ID: z.string().optional(),
     RAZORPAY_KEY_SECRET: z.string().optional(),
@@ -87,43 +96,54 @@ export const ServerEnvSchema = z
   })
   .superRefine((env, ctx) => {
     const isProd = env.APP_ENV === "production" || env.NODE_ENV === "production";
+    const isHosted = isProd || env.APP_ENV === "staging";
 
-    if (isProd) {
+    if (isHosted) {
       if (env.OTP_PROVIDER === "dev_simulator") {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["OTP_PROVIDER"],
-          message: "CRITICAL: dev_simulator OTP provider is forbidden in production.",
+          message: "CRITICAL: dev_simulator OTP provider is forbidden in staging and production.",
         });
       }
       if (env.EMAIL_PROVIDER === "console") {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["EMAIL_PROVIDER"],
-          message: "CRITICAL: console email provider is forbidden in production.",
+          message: "CRITICAL: console email provider is forbidden in staging and production.",
+        });
+      }
+      if (env.EMAIL_PROVIDER === "resend" && (!env.EMAIL_API_KEY?.trim() || !env.EMAIL_FROM?.trim())) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["EMAIL_API_KEY"],
+          message: "EMAIL_API_KEY and EMAIL_FROM are required when EMAIL_PROVIDER=resend in staging and production.",
         });
       }
       if (env.STORAGE_PROVIDER === "local") {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["STORAGE_PROVIDER"],
-          message: "CRITICAL: local storage adapter is forbidden in production (use r2).",
+          message: "CRITICAL: local storage adapter is forbidden in staging and production (use r2).",
         });
       }
       if (env.CACHE_PROVIDER === "memory") {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["CACHE_PROVIDER"],
-          message: "CRITICAL: in-memory cache is forbidden in production (use upstash).",
+          message: "CRITICAL: in-memory cache is forbidden in staging and production (use upstash).",
         });
       }
       if (env.RATE_LIMIT_PROVIDER === "memory") {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["RATE_LIMIT_PROVIDER"],
-          message: "CRITICAL: in-memory rate limiter is forbidden in production (use upstash).",
+          message: "CRITICAL: in-memory rate limiter is forbidden in staging and production (use upstash).",
         });
       }
+    }
+
+    if (isProd) {
       if (env.PAYMENT_PROVIDER === "razorpay_test") {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,

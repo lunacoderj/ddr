@@ -17,24 +17,51 @@ import { useAuth } from "@/hooks/use-auth";
 const ROLES: Array<{
   title: string;
   desc: string;
-  icon: "school" | "badge" | "account-balance" | "receipt-long" | "admin-panel-settings";
+  icon: "school" | "fact-check" | "account-balance" | "receipt-long" | "admin-panel-settings";
   tone: SoftTone;
 }> = [
-  { title: "Student", desc: "Attendance, notices & verified fee ledger", icon: "school", tone: "violet" },
-  { title: "Faculty", desc: "Attendance marking & academic tools", icon: "badge", tone: "blue" },
-  { title: "Principal", desc: "Group-wide institutional oversight", icon: "account-balance", tone: "purple" },
-  { title: "Accountant", desc: "Fee collection, receipts & reconciliation", icon: "receipt-long", tone: "teal" },
-  { title: "Super Admin", desc: "Platform security & integrations", icon: "admin-panel-settings", tone: "gold" },
+  { title: "Student", desc: "Username + activation → email OTP → password", icon: "school", tone: "violet" },
+  { title: "Attendant", desc: "College-assigned username + email + password", icon: "fact-check", tone: "blue" },
+  { title: "Principal", desc: "Provisioned username + email + password", icon: "account-balance", tone: "purple" },
+  { title: "Accountant", desc: "Username + password + enrolled workstation", icon: "receipt-long", tone: "teal" },
+  { title: "Super Admin", desc: "Direct Firebase email/password bootstrap", icon: "admin-panel-settings", tone: "gold" },
 ];
 
 export function LoginInfoScreen() {
   const { theme, font, soft } = useAppTheme();
-  const { isBackendConfigured, requestOtp, verifyOtp } = useAuth();
-  const [loginType, setLoginType] = useState<"student" | "staff">("student");
+  const {
+    isBackendConfigured,
+    loginWithPassword,
+    activationStart,
+    activationVerifyEmail,
+    activationComplete,
+    passwordResetRequest,
+    passwordResetConfirm,
+  } = useAuth();
+
+  const [mode, setMode] = useState<"login" | "activate" | "reset">("login");
   const [identifier, setIdentifier] = useState("");
-  const [phone, setPhone] = useState("");
-  const [code, setCode] = useState("");
-  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [password, setPassword] = useState("");
+
+  // Activation state
+  const [actStep, setActStep] = useState<"start" | "verify" | "password">("start");
+  const [actUsername, setActUsername] = useState("");
+  const [actCredential, setActCredential] = useState("");
+  const [actEmail, setActEmail] = useState("");
+  const [actChallengeId, setActChallengeId] = useState<string | null>(null);
+  const [actSessionToken, setActSessionToken] = useState<string | null>(null);
+  const [actOtp, setActOtp] = useState("");
+  const [actPassword, setActPassword] = useState("");
+  const [actConfirm, setActConfirm] = useState("");
+
+  // Password reset state (Auth V2 email OTP recovery)
+  const [resetStep, setResetStep] = useState<"request" | "confirm">("request");
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetChallengeId, setResetChallengeId] = useState<string | null>(null);
+  const [resetOtp, setResetOtp] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetConfirm, setResetConfirm] = useState("");
+
   const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,36 +72,120 @@ export function LoginInfoScreen() {
     else router.replace("/");
   };
 
-  const onRequestOtp = async () => {
+  const onLogin = async () => {
     setError(null);
     setMessage(null);
     setBusy(true);
-    const res = await requestOtp(
-      loginType === "student"
-        ? { loginType: "student", identifier, phone }
-        : { loginType: "staff", phone },
-    );
-    setBusy(false);
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
-    setChallengeId(res.data.challengeId);
-    setMessage(res.data.message);
-    setDevPreviewCode(res.data.devPreviewCode ?? null);
-  };
-
-  const onVerifyOtp = async () => {
-    if (!challengeId) return;
-    setError(null);
-    setBusy(true);
-    const res = await verifyOtp({ challengeId, code });
+    const res = await loginWithPassword({ identifier: identifier.trim(), password });
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
       return;
     }
     router.replace(res.data.user.portalPath as never);
+  };
+
+  const onActStart = async () => {
+    setError(null);
+    setMessage(null);
+    setBusy(true);
+    const res = await activationStart({
+      username: actUsername.trim().toLowerCase(),
+      activationCredential: actCredential.trim(),
+      email: actEmail.trim().toLowerCase(),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setActChallengeId(res.data.emailChallengeId);
+    setActSessionToken(res.data.activationSessionToken);
+    setDevPreviewCode(res.data.devPreviewCode ?? null);
+    setMessage(res.data.message);
+    setActStep("verify");
+  };
+
+  const onActVerify = async () => {
+    if (!actChallengeId || !actSessionToken) return;
+    setError(null);
+    setBusy(true);
+    const res = await activationVerifyEmail({
+      emailChallengeId: actChallengeId,
+      activationSessionToken: actSessionToken,
+      code: actOtp.trim(),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setDevPreviewCode(null);
+    setMessage("Email verified. Choose your permanent password.");
+    setActStep("password");
+  };
+
+  const onActComplete = async () => {
+    if (!actSessionToken) return;
+    setError(null);
+    setBusy(true);
+    const res = await activationComplete({
+      activationSessionToken: actSessionToken,
+      password: actPassword,
+      confirmPassword: actConfirm,
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setMode("login");
+    setIdentifier(actUsername.trim().toLowerCase());
+    setPassword("");
+    setActStep("start");
+    setMessage(res.data.message);
+  };
+
+  const onResetRequest = async () => {
+    setError(null);
+    setMessage(null);
+    setBusy(true);
+    const res = await passwordResetRequest({ email: resetEmail.trim().toLowerCase() });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setDevPreviewCode(res.data.devPreviewCode ?? null);
+    setMessage(res.data.message);
+    if (res.data.emailChallengeId) {
+      setResetChallengeId(res.data.emailChallengeId);
+      setResetStep("confirm");
+    }
+  };
+
+  const onResetConfirm = async () => {
+    if (!resetChallengeId) return;
+    setError(null);
+    setBusy(true);
+    const res = await passwordResetConfirm({
+      emailChallengeId: resetChallengeId,
+      code: resetOtp.trim(),
+      newPassword: resetPassword,
+      confirmPassword: resetConfirm,
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setMode("login");
+    setResetStep("request");
+    setResetOtp("");
+    setResetPassword("");
+    setResetConfirm("");
+    setDevPreviewCode(null);
+    setMessage(`Password updated (${res.data.revokedSessions} session(s) revoked). You may now sign in.`);
   };
 
   const inputStyle = {
@@ -93,7 +204,7 @@ export function LoginInfoScreen() {
       hero={
         <CurvedHero
           title="Account Login"
-          subtitle="Secure OTP sign-in for authorized Students, Faculty, and Staff."
+          subtitle="Username or verified email sign-in. No Google sign-in or SMS OTP."
           showBack
           onBack={handleBack}
           trailing={<SoftThemeToggle onHero />}
@@ -110,7 +221,7 @@ export function LoginInfoScreen() {
                   Backend Not Connected
                 </Text>
                 <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyMedium") }}>
-                  No mock login or fake OTP is simulated
+                  No mock login is simulated
                 </Text>
               </View>
             </View>
@@ -122,8 +233,8 @@ export function LoginInfoScreen() {
                 ...font("bodyRegular"),
               }}
             >
-              Set EXPO_PUBLIC_API_BASE_URL to connect this screen to the Phase 5 authentication
-              API. Public campus browsing remains fully available without login.
+              Set EXPO_PUBLIC_API_BASE_URL to connect this screen to the Hono Auth V2 API. Public
+              campus browsing remains fully available without login.
             </Text>
           </AppCard>
         ) : (
@@ -131,22 +242,30 @@ export function LoginInfoScreen() {
             <View style={{ flexDirection: "row", gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <AppButton
-                  label="Student"
-                  variant={loginType === "student" ? "primary" : "secondary"}
+                  label="Sign In"
+                  variant={mode === "login" ? "primary" : "secondary"}
                   onPress={() => {
-                    setLoginType("student");
-                    setChallengeId(null);
+                    setMode("login");
                     setError(null);
                   }}
                 />
               </View>
               <View style={{ flex: 1 }}>
                 <AppButton
-                  label="Faculty / Staff"
-                  variant={loginType === "staff" ? "primary" : "secondary"}
+                  label="Activate"
+                  variant={mode === "activate" ? "primary" : "secondary"}
                   onPress={() => {
-                    setLoginType("staff");
-                    setChallengeId(null);
+                    setMode("activate");
+                    setError(null);
+                  }}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <AppButton
+                  label="Reset"
+                  variant={mode === "reset" ? "primary" : "secondary"}
+                  onPress={() => {
+                    setMode("reset");
                     setError(null);
                   }}
                 />
@@ -161,33 +280,136 @@ export function LoginInfoScreen() {
             {message ? (
               <Text style={{ color: theme.colors.primary, fontSize: 13, ...font("bodyMedium") }}>
                 {message}
-                {devPreviewCode ? `\nDEV ONLY OTP: ${devPreviewCode}` : ""}
+                {devPreviewCode ? `\nDEV ONLY EMAIL OTP: ${devPreviewCode}` : ""}
               </Text>
             ) : null}
 
-            {!challengeId ? (
+            {mode === "login" ? (
               <>
-                {loginType === "student" ? (
-                  <TextInput
-                    style={inputStyle}
-                    placeholder="Admission or Roll Number"
-                    placeholderTextColor={theme.colors.onSurfaceVariant}
-                    value={identifier}
-                    onChangeText={setIdentifier}
-                    autoCapitalize="characters"
-                  />
-                ) : null}
                 <TextInput
                   style={inputStyle}
-                  placeholder="Registered 10-digit mobile number"
+                  placeholder="Username or verified email"
                   placeholderTextColor={theme.colors.onSurfaceVariant}
-                  value={phone}
-                  onChangeText={setPhone}
-                  keyboardType="phone-pad"
+                  value={identifier}
+                  onChangeText={setIdentifier}
+                  autoCapitalize="none"
+                />
+                <TextInput
+                  style={inputStyle}
+                  placeholder="Password"
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
                 />
                 <AppButton
-                  label={busy ? "Sending OTP..." : "Send OTP"}
-                  onPress={() => void onRequestOtp()}
+                  label={busy ? "Signing in..." : "Sign In"}
+                  onPress={() => void onLogin()}
+                  disabled={busy}
+                />
+              </>
+            ) : mode === "reset" ? (
+              resetStep === "request" ? (
+                <>
+                  <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyRegular") }}>
+                    For Student, Attendant, and Principal accounts with a verified email. Accountants contact Super Admin. Faculty profiles are publicly viewable without login.
+                  </Text>
+                  <TextInput
+                    style={inputStyle}
+                    placeholder="Verified email address"
+                    placeholderTextColor={theme.colors.onSurfaceVariant}
+                    value={resetEmail}
+                    onChangeText={setResetEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                  />
+                  <AppButton
+                    label={busy ? "Requesting..." : "Send Recovery OTP"}
+                    onPress={() => void onResetRequest()}
+                    disabled={busy}
+                  />
+                </>
+              ) : (
+                <>
+                  <TextInput
+                    style={inputStyle}
+                    placeholder="6-digit recovery OTP"
+                    placeholderTextColor={theme.colors.onSurfaceVariant}
+                    value={resetOtp}
+                    onChangeText={setResetOtp}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                  />
+                  <TextInput
+                    style={inputStyle}
+                    placeholder="New password (10+ chars)"
+                    placeholderTextColor={theme.colors.onSurfaceVariant}
+                    value={resetPassword}
+                    onChangeText={setResetPassword}
+                    secureTextEntry
+                  />
+                  <TextInput
+                    style={inputStyle}
+                    placeholder="Confirm new password"
+                    placeholderTextColor={theme.colors.onSurfaceVariant}
+                    value={resetConfirm}
+                    onChangeText={setResetConfirm}
+                    secureTextEntry
+                  />
+                  <AppButton
+                    label={busy ? "Updating..." : "Reset Password"}
+                    onPress={() => void onResetConfirm()}
+                    disabled={busy}
+                  />
+                </>
+              )
+            ) : actStep === "start" ? (
+              <>
+                <TextInput
+                  style={inputStyle}
+                  placeholder="Assigned username"
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  value={actUsername}
+                  onChangeText={setActUsername}
+                  autoCapitalize="none"
+                />
+                <TextInput
+                  style={inputStyle}
+                  placeholder="One-time activation credential"
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  value={actCredential}
+                  onChangeText={setActCredential}
+                  secureTextEntry
+                />
+                <TextInput
+                  style={inputStyle}
+                  placeholder="Your active email address"
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  value={actEmail}
+                  onChangeText={setActEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+                <AppButton
+                  label={busy ? "Sending OTP..." : "Send Email OTP"}
+                  onPress={() => void onActStart()}
+                  disabled={busy}
+                />
+              </>
+            ) : actStep === "verify" ? (
+              <>
+                <TextInput
+                  style={inputStyle}
+                  placeholder="6-digit email OTP"
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  value={actOtp}
+                  onChangeText={setActOtp}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                />
+                <AppButton
+                  label={busy ? "Verifying..." : "Verify Email"}
+                  onPress={() => void onActVerify()}
                   disabled={busy}
                 />
               </>
@@ -195,25 +417,24 @@ export function LoginInfoScreen() {
               <>
                 <TextInput
                   style={inputStyle}
-                  placeholder="6-digit OTP code"
+                  placeholder="New permanent password (10+ chars)"
                   placeholderTextColor={theme.colors.onSurfaceVariant}
-                  value={code}
-                  onChangeText={setCode}
-                  keyboardType="number-pad"
-                  maxLength={6}
+                  value={actPassword}
+                  onChangeText={setActPassword}
+                  secureTextEntry
+                />
+                <TextInput
+                  style={inputStyle}
+                  placeholder="Confirm password"
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  value={actConfirm}
+                  onChangeText={setActConfirm}
+                  secureTextEntry
                 />
                 <AppButton
-                  label={busy ? "Verifying..." : "Verify & Continue"}
-                  onPress={() => void onVerifyOtp()}
+                  label={busy ? "Activating..." : "Activate Account"}
+                  onPress={() => void onActComplete()}
                   disabled={busy}
-                />
-                <AppButton
-                  label="Change Number"
-                  variant="secondary"
-                  onPress={() => {
-                    setChallengeId(null);
-                    setCode("");
-                  }}
                 />
               </>
             )}

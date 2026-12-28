@@ -285,6 +285,11 @@ export const accountantWorkstations = pgTable(
       .unique(),
     /** Server-issued enrolled credential hash (never relies on browser MAC address). */
     workstationTokenHash: varchar("workstation_token_hash", { length: 128 }).unique(),
+    publicKeySpki: text("public_key_spki"),
+    keyAlgorithm: varchar("key_algorithm", { length: 32 }),
+    credentialId: varchar("credential_id", { length: 256 }),
+    attestationKind: varchar("attestation_kind", { length: 32 }).notNull().default("server_token"),
+    lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
     label: varchar("label", { length: 120 }).notNull(),
     status: workstationStatusEnum("status").notNull().default("pending_approval"),
     approvedByUserId: uuid("approved_by_user_id").references(() => userProfiles.id, {

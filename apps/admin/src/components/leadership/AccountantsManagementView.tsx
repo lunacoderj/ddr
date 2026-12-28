@@ -78,6 +78,13 @@ export function AccountantsManagementView() {
   const [revokeWsTarget, setRevokeWsTarget] = useState<{ slot: CollegeAccountantSlot; ws: WorkstationRecord } | null>(null);
   const [revokeWsReason, setRevokeWsReason] = useState("");
 
+  // Replace ECDSA P-256 Workstation modal (L-5)
+  const [ecdsaSlot, setEcdsaSlot] = useState<CollegeAccountantSlot | null>(null);
+  const [ecdsaLabel, setEcdsaLabel] = useState("");
+  const [ecdsaCredentialId, setEcdsaCredentialId] = useState("");
+  const [ecdsaSpki, setEcdsaSpki] = useState("");
+  const [ecdsaReason, setEcdsaReason] = useState("");
+
   const loadSlots = useCallback(async () => {
     const client = getApiClient();
     if (!client) {
@@ -277,6 +284,38 @@ export function AccountantsManagementView() {
     }
   };
 
+  const handleReplaceEcdsaWorkstation = async () => {
+    const client = getApiClient();
+    const acc = ecdsaSlot?.current;
+    if (!client || !acc) return;
+    if (ecdsaLabel.trim().length < 2 || ecdsaCredentialId.trim().length < 4 || ecdsaSpki.trim().length < 32 || ecdsaReason.trim().length < 3) {
+      setModalError("Provide workstation label, credential ID, base64 SPKI public key, and replacement reason.");
+      return;
+    }
+    setBusy(true);
+    setModalError(null);
+    try {
+      const res = await client.adminReplaceWorkstationEcdsa(acc.userId, {
+        label: ecdsaLabel.trim(),
+        credentialId: ecdsaCredentialId.trim(),
+        publicKeySpki: ecdsaSpki.trim(),
+        keyAlgorithm: "ECDSA_P256_SHA256",
+        attestationKind: "ecdsa_p256_key",
+        reason: ecdsaReason.trim(),
+      });
+      setEcdsaSlot(null);
+      showToast(
+        `ECDSA workstation replaced (${res.data.revokedWorkstations} prior workstation(s) & ${res.data.revokedSessions} session(s) revoked).`,
+        "success",
+      );
+      await loadSlots();
+    } catch (err) {
+      setModalError(err instanceof ApiClientError ? err.message : "Failed to replace ECDSA workstation.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -417,6 +456,21 @@ export function AccountantsManagementView() {
                           Register
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEcdsaSlot(slot);
+                          setEcdsaLabel("");
+                          setEcdsaCredentialId("");
+                          setEcdsaSpki("");
+                          setEcdsaReason("");
+                          setModalError(null);
+                        }}
+                        className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-accent-container/40 px-2.5 text-xs font-semibold text-on-accent-container hover:bg-accent-container/70"
+                      >
+                        <KeyRound className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                        Replace with ECDSA P-256 Key
+                      </button>
 
                       {slot.workstations.length === 0 ? (
                         <p className="text-xs text-on-surface-variant">No workstations registered for this college.</p>
@@ -566,6 +620,36 @@ export function AccountantsManagementView() {
           {modalError ? <p role="alert" className="rounded-xl bg-error-container p-3 text-xs text-on-error-container">{modalError}</p> : null}
           <FormField id="ws-rev-reason" label="Revocation Reason" required>
             <textarea id="ws-rev-reason" className={TEXTAREA_CLASS} value={revokeWsReason} onChange={(e) => setRevokeWsReason(e.target.value)} placeholder="Reason recorded in audit history" />
+          </FormField>
+        </div>
+      </Modal>
+
+      {/* Replace ECDSA P-256 Workstation Modal */}
+      <Modal
+        open={ecdsaSlot !== null}
+        title="Authorize Replacement ECDSA P-256 Workstation"
+        description="Atomically revokes all prior workstations and active sessions for this accountant, binding the replacement device's public key only (private key never leaves the workstation)."
+        onClose={() => setEcdsaSlot(null)}
+        footer={
+          <>
+            <button type="button" onClick={() => setEcdsaSlot(null)} className="min-h-[44px] rounded-xl border border-outline-variant px-4 text-sm font-semibold text-on-surface">Cancel</button>
+            <button type="button" disabled={busy} onClick={() => void handleReplaceEcdsaWorkstation()} className="min-h-[44px] rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-60">Authorize Replacement</button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {modalError ? <p role="alert" className="rounded-xl bg-error-container p-3 text-xs text-on-error-container">{modalError}</p> : null}
+          <FormField id="ecdsa-label" label="Workstation Label" required>
+            <input id="ecdsa-label" className={INPUT_CLASS} value={ecdsaLabel} onChange={(e) => setEcdsaLabel(e.target.value)} placeholder="e.g., Nursing Fee Desk PC #2" />
+          </FormField>
+          <FormField id="ecdsa-cred-id" label="Key Credential ID" required>
+            <input id="ecdsa-cred-id" className={INPUT_CLASS} value={ecdsaCredentialId} onChange={(e) => setEcdsaCredentialId(e.target.value)} placeholder="Unique device key identifier" />
+          </FormField>
+          <FormField id="ecdsa-spki" label="Base64 SPKI Public Key (ECDSA P-256)" required>
+            <textarea id="ecdsa-spki" className={TEXTAREA_CLASS} value={ecdsaSpki} onChange={(e) => setEcdsaSpki(e.target.value)} placeholder="Paste exported SPKI base64 public key from authorized workstation" />
+          </FormField>
+          <FormField id="ecdsa-reason" label="Replacement Reason" required>
+            <textarea id="ecdsa-reason" className={TEXTAREA_CLASS} value={ecdsaReason} onChange={(e) => setEcdsaReason(e.target.value)} placeholder="Hardware replacement / key rotation reason recorded in audit logs" />
           </FormField>
         </div>
       </Modal>

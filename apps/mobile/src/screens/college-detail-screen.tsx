@@ -1,6 +1,8 @@
+import type { CollegeSlug, PublicDynamicCollegeDetail } from "@ddr/contracts";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { AppButton } from "@/components/app-button";
 import { AppCard } from "@/components/app-card";
@@ -16,6 +18,7 @@ import {
   type SoftTone,
 } from "@/components/soft-surface";
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { publicApi } from "@/lib/public-api";
 import {
   getPublicCollegeBySlug,
   getPublicCourses,
@@ -27,7 +30,7 @@ import {
 type IconName = ComponentProps<typeof MaterialIcons>["name"];
 
 const COLLEGE_THEME_META: Record<
-  "paramedical" | "nursing" | "physiotherapy",
+  CollegeSlug,
   { icon: IconName; tone: SoftTone; heroLight: string; heroDark: string }
 > = {
   paramedical: {
@@ -50,15 +53,165 @@ const COLLEGE_THEME_META: Record<
   },
 };
 
+function isKnownSlug(s: string): s is CollegeSlug {
+  return s === "paramedical" || s === "nursing" || s === "physiotherapy";
+}
+
 export function CollegeDetailScreen({ slug }: { slug: string }) {
   const { theme, scheme, font } = useAppTheme();
-  const college = getPublicCollegeBySlug(slug);
+  const [dyn, setDyn] = useState<PublicDynamicCollegeDetail | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(
+    async (isRefresh = false) => {
+      if (isRefresh) setRefreshing(true);
+      try {
+        const data = await publicApi.fetchDynamicCollegeDetail(slug);
+        setDyn(data);
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [slug],
+  );
+
+  useEffect(() => {
+    void load(false);
+  }, [load]);
 
   const handleBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace("/(public)/colleges");
   };
 
+  if (dyn) {
+    const slugKey = isKnownSlug(dyn.slug) ? dyn.slug : "paramedical";
+    const meta = COLLEGE_THEME_META[slugKey];
+    const heroBg = scheme === "dark" ? meta.heroDark : meta.heroLight;
+    return (
+      <ScreenContainer
+        gap={20}
+        refreshing={refreshing}
+        onRefresh={() => void load(true)}
+        hero={
+          <CurvedHero
+            title={dyn.name}
+            subtitle={
+              dyn.overview ??
+              dyn.shortDescription ??
+              "Information will be updated soon. Official overview and affiliation records will appear here once verified."
+            }
+            accentColor={heroBg}
+            showBack
+            onBack={handleBack}
+            eyebrow={isKnownSlug(dyn.slug) ? <CollegeBadge slug={dyn.slug} onHero /> : undefined}
+            trailing={<SoftThemeToggle onHero />}
+          >
+            <View style={{ marginTop: 4 }}>
+              <AppButton
+                label="Enquire About Admissions"
+                icon="how-to-reg"
+                variant="heroLight"
+                onPress={() =>
+                  router.push({
+                    pathname: "/admissions",
+                    params: { college: dyn.slug },
+                  })
+                }
+              />
+            </View>
+          </CurvedHero>
+        }
+      >
+        <FadeInView style={{ gap: 20 }}>
+          <SoftSurface variant="pure" radius={22} style={{ padding: 14 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-around", gap: 8 }}>
+              {[
+                { label: "Courses", value: String(dyn.courses.length), icon: "menu-book" as IconName, tone: meta.tone },
+                { label: "Faculty", value: String(dyn.facultyCount), icon: "people-outline" as IconName, tone: "blue" as SoftTone },
+                { label: "Photos", value: String(dyn.images.length), icon: "photo-library" as IconName, tone: "gold" as SoftTone },
+              ].map((stat) => (
+                <View key={stat.label} style={{ alignItems: "center", gap: 6, flex: 1 }}>
+                  <SoftIconWell icon={stat.icon} tone={stat.tone} size={38} radius={13} />
+                  <Text style={{ color: theme.colors.onSurface, fontSize: 15, ...font("displayBold") }}>
+                    {stat.value}
+                  </Text>
+                  <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11.5, ...font("bodyMedium") }}>
+                    {stat.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </SoftSurface>
+
+          {dyn.associatedHospitalName ? (
+            <AppCard tone="pure" accentColor={heroBg} style={{ gap: 6 }}>
+              <Text style={{ color: theme.colors.primary, fontSize: 11.5, ...font("bodyBold") }}>
+                ASSOCIATED HOSPITAL
+              </Text>
+              <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
+                {dyn.associatedHospitalName}
+              </Text>
+              {dyn.associatedHospitalDescription ? (
+                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, lineHeight: 19, ...font("bodyRegular") }}>
+                  {dyn.associatedHospitalDescription}
+                </Text>
+              ) : null}
+            </AppCard>
+          ) : null}
+
+          <View style={{ gap: 10 }}>
+            <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
+              Courses Offered
+            </Text>
+            {dyn.courses.length === 0 ? (
+              <EmptyState
+                icon="menu-book"
+                tone={meta.tone}
+                title="Information will be updated soon."
+                description={`Official course titles, durations, intake capacities, and eligibility criteria for ${dyn.name} are awaiting publication.`}
+              />
+            ) : (
+              dyn.courses.map((course) => (
+                <Pressable
+                  key={course.id}
+                  onPress={() => router.push(`/course/${course.slug}`)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}
+                >
+                  <AppCard
+                    tone="pure"
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                    }}
+                  >
+                    <SoftIconWell icon="menu-book" tone={meta.tone} size={42} radius={14} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={{ color: theme.colors.onSurface, fontSize: 15, ...font("displayBold") }}>
+                        {course.title}
+                      </Text>
+                      <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyRegular") }}>
+                        {course.durationText ??
+                          (course.durationValue && course.durationUnit
+                            ? `${course.durationValue} ${course.durationUnit}`
+                            : "Duration pending verification")}
+                      </Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={22} color={theme.colors.onSurfaceVariant} />
+                  </AppCard>
+                </Pressable>
+              ))
+            )}
+          </View>
+        </FadeInView>
+      </ScreenContainer>
+    );
+  }
+
+  const college = getPublicCollegeBySlug(slug);
   if (!college) {
     return (
       <ScreenContainer
@@ -124,27 +277,6 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
       }
     >
       <FadeInView style={{ gap: 20 }}>
-        {/* At-a-glance soft stats strip */}
-        <SoftSurface variant="pure" radius={22} style={{ padding: 14 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-around", gap: 8 }}>
-            {[
-              { label: "Courses", value: courses.length > 0 ? String(courses.length) : "TBA", icon: "menu-book" as IconName, tone: meta.tone },
-              { label: "Faculty", value: faculty.length > 0 ? String(faculty.length) : "TBA", icon: "people-outline" as IconName, tone: "blue" as SoftTone },
-              { label: "Notices", value: notices.length > 0 ? String(notices.length) : "TBA", icon: "notifications-none" as IconName, tone: "gold" as SoftTone },
-            ].map((stat) => (
-              <View key={stat.label} style={{ alignItems: "center", gap: 6, flex: 1 }}>
-                <SoftIconWell icon={stat.icon} tone={stat.tone} size={38} radius={13} />
-                <Text style={{ color: theme.colors.onSurface, fontSize: 15, ...font("displayBold") }}>
-                  {stat.value}
-                </Text>
-                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11.5, ...font("bodyMedium") }}>
-                  {stat.label}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </SoftSurface>
-
         <View style={{ gap: 10 }}>
           <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
             Courses Offered
@@ -156,39 +288,8 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
               title="Information will be updated soon."
               description={`Official course titles, durations, intake capacities, and eligibility criteria for ${college.name} are awaiting publication.`}
             />
-          ) : (
-            courses.map((course) => (
-              <Pressable
-                key={course.id}
-                onPress={() => router.push(`/course/${course.slug}`)}
-                accessibilityRole="button"
-                style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}
-              >
-                <AppCard
-                  tone="pure"
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 12,
-                  }}
-                >
-                  <SoftIconWell icon="menu-book" tone={meta.tone} size={42} radius={14} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ color: theme.colors.onSurface, fontSize: 15, ...font("displayBold") }}>
-                      {course.title}
-                    </Text>
-                    <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyRegular") }}>
-                      {course.durationText ?? "Information will be updated soon."}
-                    </Text>
-                  </View>
-                  <MaterialIcons name="chevron-right" size={22} color={theme.colors.onSurfaceVariant} />
-                </AppCard>
-              </Pressable>
-            ))
-          )}
+          ) : null}
         </View>
-
         <View style={{ gap: 10 }}>
           <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
             Faculty Directory
@@ -202,7 +303,6 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
             />
           ) : null}
         </View>
-
         <View style={{ gap: 10 }}>
           <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
             Infrastructure & Facilities
@@ -216,7 +316,6 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
             />
           ) : null}
         </View>
-
         <View style={{ gap: 10 }}>
           <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
             Notices & Circulars

@@ -1,12 +1,17 @@
 "use client";
 
 import { ApiClientError, createApiClient } from "@ddr/api-client";
+type DdrApiClient = ReturnType<typeof createApiClient>;
 import type {
+  ActivationCompleteInput,
+  ActivationStartInput,
+  ActivationStartResponse,
+  ActivationVerifyEmailInput,
   AuthSessionUser,
   AuthTokenResponse,
-  RequestOtpInput,
-  RequestOtpResponse,
-  VerifyOtpInput,
+  PasswordLoginInput,
+  PasswordResetConfirmInput,
+  PasswordResetRequestInput,
 } from "@ddr/contracts";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -20,13 +25,38 @@ interface StoredSession {
   user: AuthSessionUser;
 }
 
+type ActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; fieldErrors?: Record<string, string> };
+
 interface AuthContextValue {
   user: AuthSessionUser | null;
   accessToken: string | null;
+  apiClient: DdrApiClient | null;
   isConfigured: boolean;
   isLoading: boolean;
-  requestOtp: (input: RequestOtpInput) => Promise<{ ok: true; data: RequestOtpResponse } | { ok: false; error: string; fieldErrors?: Record<string, string> }>;
-  verifyOtp: (input: VerifyOtpInput) => Promise<{ ok: true; data: AuthTokenResponse } | { ok: false; error: string; fieldErrors?: Record<string, string> }>;
+  // Auth V2 (Firebase Email/Password + Username + Accountant local PBKDF2)
+  loginWithPassword: (input: PasswordLoginInput) => Promise<ActionResult<AuthTokenResponse>>;
+  activationStart: (input: ActivationStartInput) => Promise<ActionResult<ActivationStartResponse>>;
+  activationVerifyEmail: (
+    input: ActivationVerifyEmailInput,
+  ) => Promise<ActionResult<{ emailVerified: true }>>;
+  activationComplete: (
+    input: ActivationCompleteInput,
+  ) => Promise<ActionResult<{ activated: true; message: string }>>;
+  passwordResetRequest: (
+    input: PasswordResetRequestInput,
+  ) => Promise<
+    ActionResult<{
+      message: string;
+      emailChallengeId: string;
+      expiresAtIso: string;
+      devPreviewCode?: string;
+    }>
+  >;
+  passwordResetConfirm: (
+    input: PasswordResetConfirmInput,
+  ) => Promise<ActionResult<{ reset: true; revokedSessions: number }>>;
   refreshSession: () => Promise<boolean>;
   logout: () => Promise<void>;
 }
@@ -60,6 +90,13 @@ function writeStoredSession(session: StoredSession | null) {
   }
 }
 
+function wrapErr(err: unknown, fallback: string) {
+  if (err instanceof ApiClientError) {
+    return { ok: false as const, error: err.message, fieldErrors: err.fieldErrors };
+  }
+  return { ok: false as const, error: fallback };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const apiBaseUrl = getApiBaseUrl();
   const isConfigured = apiBaseUrl.length > 0;
@@ -74,8 +111,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [apiBaseUrl, isConfigured, session?.accessToken]);
 
-  // Re-validate stored session against the centralized backend on mount/reload
-  // (never trust stale sessionStorage user/role snapshots if revoked or suspended).
   useEffect(() => {
     const existing = readStoredSession();
     if (!existing) {
@@ -103,7 +138,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(verified);
         writeStoredSession(verified);
       } catch {
-        // Attempt one atomic refresh rotation before forcing re-login
         try {
           const refreshRes = await verifyClient.authRefresh({
             refreshToken: existing.refreshToken,
@@ -133,38 +167,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [apiBaseUrl, isConfigured]);
 
-  const requestOtp = useCallback(
-    async (input: RequestOtpInput) => {
-      if (!client) {
-        return {
-          ok: false as const,
-          error:
-            "Authentication backend is not configured yet (set NEXT_PUBLIC_API_BASE_URL). No mock login is permitted.",
-        };
-      }
-      try {
-        const res = await client.authRequestOtp(input);
-        return { ok: true as const, data: res.data };
-      } catch (err) {
-        if (err instanceof ApiClientError) {
-          return { ok: false as const, error: err.message, fieldErrors: err.fieldErrors };
-        }
-        return { ok: false as const, error: "Unable to reach the authentication service." };
-      }
-    },
-    [client],
-  );
+  const notConfiguredError =
+    "Authentication backend is not configured yet (set NEXT_PUBLIC_API_BASE_URL). No mock login is permitted.";
 
-  const verifyOtp = useCallback(
-    async (input: VerifyOtpInput) => {
-      if (!client) {
-        return {
-          ok: false as const,
-          error: "Authentication backend is not configured yet.",
-        };
-      }
+  const loginWithPassword = useCallback(
+    async (input: PasswordLoginInput) => {
+      if (!client) return { ok: false as const, error: notConfiguredError };
       try {
-        const res = await client.authVerifyOtp({ ...input, platform: "web" });
+        const res = await client.authV2Login({ ...input, platform: "web" });
         const next: StoredSession = {
           accessToken: res.data.accessToken,
           refreshToken: res.data.refreshToken,
@@ -176,10 +186,72 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         writeStoredSession(next);
         return { ok: true as const, data: res.data };
       } catch (err) {
-        if (err instanceof ApiClientError) {
-          return { ok: false as const, error: err.message, fieldErrors: err.fieldErrors };
-        }
-        return { ok: false as const, error: "Unable to verify OTP right now." };
+        return wrapErr(err, "Unable to sign in right now.");
+      }
+    },
+    [client],
+  );
+
+  const activationStart = useCallback(
+    async (input: ActivationStartInput) => {
+      if (!client) return { ok: false as const, error: notConfiguredError };
+      try {
+        const res = await client.authV2ActivateStart(input);
+        return { ok: true as const, data: res.data };
+      } catch (err) {
+        return wrapErr(err, "Unable to start account activation.");
+      }
+    },
+    [client],
+  );
+
+  const activationVerifyEmail = useCallback(
+    async (input: ActivationVerifyEmailInput) => {
+      if (!client) return { ok: false as const, error: notConfiguredError };
+      try {
+        const res = await client.authV2ActivateVerifyEmail(input);
+        return { ok: true as const, data: res.data };
+      } catch (err) {
+        return wrapErr(err, "Unable to verify email code.");
+      }
+    },
+    [client],
+  );
+
+  const activationComplete = useCallback(
+    async (input: ActivationCompleteInput) => {
+      if (!client) return { ok: false as const, error: notConfiguredError };
+      try {
+        const res = await client.authV2ActivateComplete(input);
+        return { ok: true as const, data: res.data };
+      } catch (err) {
+        return wrapErr(err, "Unable to complete account activation.");
+      }
+    },
+    [client],
+  );
+
+  const passwordResetRequest = useCallback(
+    async (input: PasswordResetRequestInput) => {
+      if (!client) return { ok: false as const, error: notConfiguredError };
+      try {
+        const res = await client.authV2PasswordResetRequest(input);
+        return { ok: true as const, data: res.data };
+      } catch (err) {
+        return wrapErr(err, "Unable to request password reset.");
+      }
+    },
+    [client],
+  );
+
+  const passwordResetConfirm = useCallback(
+    async (input: PasswordResetConfirmInput) => {
+      if (!client) return { ok: false as const, error: notConfiguredError };
+      try {
+        const res = await client.authV2PasswordResetConfirm(input);
+        return { ok: true as const, data: res.data };
+      } catch (err) {
+        return wrapErr(err, "Unable to reset password.");
       }
     },
     [client],
@@ -219,10 +291,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user: session?.user ?? null,
         accessToken: session?.accessToken ?? null,
+        apiClient: client,
         isConfigured,
         isLoading,
-        requestOtp,
-        verifyOtp,
+        loginWithPassword,
+        activationStart,
+        activationVerifyEmail,
+        activationComplete,
+        passwordResetRequest,
+        passwordResetConfirm,
         refreshSession,
         logout,
       }}

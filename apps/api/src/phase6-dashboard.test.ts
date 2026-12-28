@@ -112,7 +112,7 @@ describe("Phase 6 Stage 2 Dashboard Summary API (LOCAL/OFFLINE PGlite)", () => {
 
       const superUid = await mkUser("TEST_SA", "+919700000001", "super_admin", "active", true);
       const prUid = await mkUser("TEST_PR", "+919700000002", "principal");
-      await mkUser("TEST_FAC_USER", "+919700000003", "faculty");
+      await mkUser("TEST_FAC_USER", "+919700000003", "attendant");
       const accUid = await mkUser("TEST_ACC", "+919700000004", "accountant");
       const stuUid = await mkUser("TEST_STU", "+919700000005", "student");
       await client.query(
@@ -120,8 +120,8 @@ describe("Phase 6 Stage 2 Dashboard Summary API (LOCAL/OFFLINE PGlite)", () => {
         [stuUid, col.nursing],
       );
 
-      // Give Principal an additional faculty role to confirm zero double-counting of principal count
-      await client.query("INSERT INTO public.user_role_assignments (user_id, role, is_active) VALUES ($1, 'faculty', true)", [prUid]);
+      // Give Principal an additional attendant role to confirm zero double-counting of principal count
+      await client.query("INSERT INTO public.user_role_assignments (user_id, role, is_active) VALUES ($1, 'attendant', true)", [prUid]);
       // Inactive accountant MUST NOT be counted
       await mkUser("TEST_ACC_INACTIVE", "+919700000006", "accountant", "deactivated");
 

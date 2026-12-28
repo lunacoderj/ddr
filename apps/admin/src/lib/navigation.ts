@@ -1,6 +1,5 @@
 /**
- * Single source of truth for the 12 Super Admin navigation items & upcoming stage metadata.
- * Only Dashboard and the application shell are implemented in Phase 6 Stage 2.
+ * Single source of truth for the 13 Super Admin navigation items.
  */
 export interface AdminNavItem {
   id: string;
@@ -13,12 +12,14 @@ export interface AdminNavItem {
     | "faculty"
     | "principal"
     | "accountants"
+    | "attendants"
     | "fees"
     | "attendance"
     | "import"
     | "import-history"
     | "administration"
-    | "audit";
+    | "audit"
+    | "feedback";
   implemented: boolean;
   plannedStage?: string;
   description: string;
@@ -51,11 +52,11 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   },
   {
     id: "faculty",
-    label: "Faculty",
+    label: "Faculty Profiles",
     href: "/faculty",
     icon: "faculty",
     implemented: true,
-    description: "Faculty registration, department affiliation, Course Teacher & Class Teacher assignments, status lifecycle, and audit history.",
+    description: "Non-login academic faculty profiles, public directory visibility, gender, experience, and teaching assignments (no login credentials).",
   },
   {
     id: "principal",
@@ -72,6 +73,14 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     icon: "accountants",
     implemented: true,
     description: "College-scoped accountant provisioning (1 active per college) and enrolled workstation approval/revocation.",
+  },
+  {
+    id: "attendants",
+    label: "Attendants",
+    href: "/attendants",
+    icon: "attendants",
+    implemented: true,
+    description: "Provision and govern college-isolated Attendant accounts (strictly 1 active Attendant per college) for daily attendance marking.",
   },
   {
     id: "fees",
@@ -120,6 +129,14 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     icon: "audit",
     implemented: true,
     description: "Append-only centralized security audit logs, administrative actions, and account status history.",
+  },
+  {
+    id: "feedback",
+    label: "Feedback & Support",
+    href: "/feedback",
+    icon: "feedback",
+    implemented: true,
+    description: "Student and attendant support tickets (historical faculty tickets preserved), private attachments, responses, and first fee payment feedback summary.",
   },
 ];
 

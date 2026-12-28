@@ -6,7 +6,39 @@
 - Connection strategy: Pooled URL (`DATABASE_URL` / Hyperdrive binding) for runtime Workers; direct URL (`DATABASE_DIRECT_URL`, port 5432) for migrations and seeds only.
 - Local verification engine: Embedded PostgreSQL (`@electric-sql/pglite@0.6.4`) — zero Docker/cloud required for automated tests.
 
-## Current Schema Status (Phase 6 — Stage 10 Verified)
+## Current Schema Status (Dynamic Academic Management — Migration 0010)
+**Migration `0010_dynamic_academic_management.sql` added (+ standalone `rollback/0010_dynamic_academic_rollback.sql`, additive pending seed `packages/db/seeds/preliminary_ddr_courses_pending.sql`).**
+- Total: **`76 tables, 28 enums, 76/76 RLS-enabled`**.
+- Reuses existing `colleges`, `courses`, `subjects`, cohort `academic_years`, cohort `semesters`, and `syllabus_documents`.
+- Adds 6 normalized tables (all RLS-enabled, `anon` revoked, `set_updated_at()` triggers): `college_images`, `course_images`, `course_academic_years`, `course_curriculum_semesters`, `course_training`, `subject_resources`.
+- Extends `colleges` (profile, location, contact, branding URLs, `status`, `display_order`, `associated_hospital_name`, `associated_hospital_description`, `deleted_at`), `courses` (overview, admission info, `duration_value`/`duration_unit`, totals, internship, career, training overview, syllabus PDF, cover image, `status`, `verification_status`, `display_order`, `deleted_at`), and `subjects` (`course_academic_year_id`, `curriculum_semester_id`, description, `subject_type`, theory/practical/clinical hours, `syllabus_url`, `status`, `display_order`).
+- Full rollback `0010` (`76 → 70` tables) verified on PGlite. **Preliminary seed `preliminary_ddr_courses_pending.sql` has NOT been executed against remote Supabase.**
+
+### Previous Status (Attendance Rules & Role Architecture — Migration 0009)
+**Migration `0009_attendant_role_and_attendance_rules.sql` added (+ standalone `rollback/0009_attendance_rules_rollback.sql`).**
+- Total: **`70 tables, 28 enums, 70/70 RLS-enabled`**.
+- Login roles strictly **`super_admin`, `principal`, `accountant`, `attendant`, `student`**. PostgreSQL retains historical `'faculty'` enum label for audit/feedback records, while `trg_block_new_faculty_login_role` blocks any new active `'faculty'` login-role assignment or reactivation.
+- Added tables: `attendant_assignments` (1 active Attendant per college), `college_attendance_rules` (Option 1/2/3, default `Asia/Kolkata`), `attendance_rule_history` (append-only `prevent_mutation()`), `attendance_correction_requests` (partial unique open request per session).
+- Extended: `faculty_profiles` (`gender`, `teaching_experience_years`, `experience_summary`) + `public_faculty_profiles` view (`WITH (security_invoker = true)`), `attendance_sessions` (10 workflow states, `morning`/`afternoon`, nullable `faculty_id`, `attendant_user_id`), `student_attendance_records` (`marked_by_user_id`), `attendance_corrections` (`corrected_by_user_id`, `correction_request_id`, `session_id`), `notifications` (`notification_type`, unique `idempotency_key`, `metadata`, `read_at`), and `chk_feedback_submitter_role` (`student`, `attendant`, preserved historical `faculty`).
+- Full rollback `0009` (`70 → 66` tables) verified on PGlite. **Remote Supabase NOT yet connected.**
+
+### Previous Status (Phase 7 — Hardened, Migration 0008, Staging Ready)
+**No new migrations in Phase 7.** Reused Migration `0000`–`0008` (`66 tables, 24 enums, 66/66 RLS-enabled`). Hardened `auth-v2-repository.ts` (`expires_at > now()` directly in atomic SQL `UPDATE`s for `auth_activation_sessions` + `replaceAccountantWorkstationWithEcdsaKey()` serialized with `FOR UPDATE`). **Remote Supabase staging NOT yet connected — pending owner credentials.**
+
+### Previous Status (Phase 6 — Security Remediation Verified, Migration 0008)
+**Migration `0008_phase6_auth_v2_security_hardening.sql` added (+ standalone `rollback/0008_phase6_rollback.sql`), plus `DO $$` duplicate `lower(email)` pre-check added to `0006`.**
+- `auth_activation_sessions` (server-only RLS, `anon`/`authenticated` revoked): durable activation handoff replacing isolate-local Map (`F4-1`).
+- `accountant_workstation_challenges` (server-only RLS, `anon`/`authenticated` revoked): independent ECDSA challenges keyed by `challenge_hash` (`F3-2`/`F4-1`).
+- `trg_feedback_attachments_append_only`: `BEFORE UPDATE OR DELETE` `prevent_mutation()` on `feedback_attachments` (`F5-4`).
+- Total: **`66 tables, 24 enums, 66/66 RLS-enabled`**. Full rollback chain (`0008`→`0007`→`0006`→`0005`→`0004`→`0000`) verified on PGlite. **Live Supabase NOT connected.**
+
+### Previous Status (Phase 6 — Stages 11–17 Verified)
+**Migrations `0006` and `0007` added (+ standalone rollbacks `0006_phase6_rollback.sql` & `0007_phase6_rollback.sql`).**
+- `0006_phase6_firebase_auth_and_credentials.sql`: Added immutable `username` (+ `prevent_username_mutation()` trigger), `firebase_uid`, `email_verified`, `auth_provider`, `activation_status`, `password_changed_at`, `must_change_password` on `user_profiles`; ECDSA P-256 workstation columns on `accountant_workstations`; server-only RLS tables `account_activation_credentials`, `email_otp_challenges`, and `accountant_credentials`.
+- `0007_phase6_feedback_and_payment_feedback.sql`: Added enums `feedback_category`, `feedback_status`, `feedback_priority`; RLS tables `feedback_tickets`, `feedback_messages` (append-only `prevent_mutation()`), `feedback_attachments` (`<=5 MB`), and `payment_experience_feedback` (append-only, UNIQUE `student_id` & `payment_id`, rating `1..5`).
+- Total: **`64 tables, 24 enums, 64/64 RLS-enabled`** (`DB_SCHEMA_STATUS = "phase-6-stage-17-ready"`). Full rollback chain (`0007`→`0006`→`0005`→`0004`→`0000`) verified on PGlite. **Live Supabase NOT connected.**
+
+### Previous Status (Phase 6 — Stage 10 Verified)
 **No new migrations in Stage 10.** Full migration chain (`0000`–`0005` + rollbacks `0000`/`0004`/`0005`), all `SECURITY DEFINER` `SET search_path = public` guards, all 7 append-only `prevent_mutation()` triggers, and cross-role RLS isolation re-verified locally on PGlite (`57 tables, 21 enums, 57/57 RLS-enabled`). **Live Supabase NOT yet connected — ready for controlled staging integration.**
 
 ### Previous Status (Phase 6 — Stage 9)

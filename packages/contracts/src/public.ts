@@ -44,7 +44,14 @@ export interface PublicFacultyMember extends PublishableRecord {
   designation: string;
   department: string | null;
   qualification: string | null;
+  gender: string | null;
+  teachingExperienceYears: number | null;
+  experienceSummary: string | null;
   photoUrl: string | null;
+  courses: Array<{ id: string; title: string }>;
+  academicYears: Array<{ id: string; label: string }>;
+  subjects: Array<{ id: string; title: string; code: string }>;
+  classTeacherSections: Array<{ className: string; sectionLabel: string }>;
 }
 
 export interface PublicFacility extends PublishableRecord {

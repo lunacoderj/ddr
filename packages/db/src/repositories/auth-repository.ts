@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import {
+  LOGIN_ROLES,
   ROLE_PORTAL_PATHS,
   type AuthSessionUser,
   type CollegeSlug,
@@ -14,6 +15,7 @@ import type { DdrDatabase } from "../client.ts";
 import {
   accountStatusHistory,
   accountantWorkstations,
+  attendantAssignments,
   auditLogs,
   authSessions,
   classTeacherAssignments,
@@ -36,9 +38,11 @@ const ROLE_PRECEDENCE: readonly UserRole[] = [
   "super_admin",
   "principal",
   "accountant",
-  "faculty",
+  "attendant",
   "student",
 ];
+
+const LOGIN_ROLE_SET = new Set<string>(LOGIN_ROLES);
 
 function pickPrimaryRole(roles: UserRole[]): UserRole {
   for (const role of ROLE_PRECEDENCE) {
@@ -231,6 +235,7 @@ export function createDrizzleAuthRepository(rawDb: unknown): AuthRepository {
           id: userProfiles.id,
           fullName: userProfiles.fullName,
           accountStatus: userProfiles.accountStatus,
+          mustChangePassword: userProfiles.mustChangePassword,
         })
         .from(userProfiles)
         .where(eq(userProfiles.id, userId))
@@ -243,7 +248,10 @@ export function createDrizzleAuthRepository(rawDb: unknown): AuthRepository {
         .from(userRoleAssignments)
         .where(and(eq(userRoleAssignments.userId, userId), eq(userRoleAssignments.isActive, true)));
 
-      const roles = roleRows.map((r) => r.role);
+      // Strictly filter to the 5 approved login roles — Faculty can NEVER authenticate!
+      const roles = roleRows
+        .map((r) => r.role)
+        .filter((r): r is UserRole => LOGIN_ROLE_SET.has(r));
       if (roles.length === 0) return null;
 
       const collegeRows = await db
@@ -314,60 +322,38 @@ export function createDrizzleAuthRepository(rawDb: unknown): AuthRepository {
         }
       }
 
-      let faculty: AuthSessionUser["faculty"] = null;
-      if (roles.includes("faculty")) {
-        const [fp] = await db
+      // Resolve Attendant single-college assignment strictly from DB (never client input).
+      let attendant: AuthSessionUser["attendant"] = null;
+      if (roles.includes("attendant")) {
+        const [attRow] = await db
           .select({
-            id: facultyProfiles.id,
-            employeeCode: facultyProfiles.employeeCode,
-            designation: facultyProfiles.designation,
+            assignmentId: attendantAssignments.id,
+            collegeId: colleges.id,
             collegeSlug: colleges.slug,
+            collegeName: colleges.name,
           })
-          .from(facultyProfiles)
-          .innerJoin(colleges, eq(facultyProfiles.collegeId, colleges.id))
-          .where(and(eq(facultyProfiles.userId, userId), eq(facultyProfiles.isActive, true)))
+          .from(attendantAssignments)
+          .innerJoin(colleges, eq(attendantAssignments.collegeId, colleges.id))
+          .where(
+            and(
+              eq(attendantAssignments.userId, userId),
+              eq(attendantAssignments.isActive, true),
+            ),
+          )
           .limit(1);
 
-        if (fp) {
-          const courseRows = await db
-            .select({
-              courseId: facultyCourseAssignments.courseId,
-              subjectId: facultyCourseAssignments.subjectId,
-              sectionId: facultyCourseAssignments.sectionId,
-              academicYearId: facultyCourseAssignments.academicYearId,
-            })
-            .from(facultyCourseAssignments)
-            .where(
-              and(
-                eq(facultyCourseAssignments.facultyId, fp.id),
-                eq(facultyCourseAssignments.isActive, true),
-              ),
-            );
-
-          const classRows = await db
-            .select({
-              classId: classTeacherAssignments.classId,
-              sectionId: classTeacherAssignments.sectionId,
-              academicYearId: classTeacherAssignments.academicYearId,
-            })
-            .from(classTeacherAssignments)
-            .where(
-              and(
-                eq(classTeacherAssignments.facultyId, fp.id),
-                eq(classTeacherAssignments.isActive, true),
-              ),
-            );
-
-          faculty = {
-            id: fp.id,
-            collegeSlug: fp.collegeSlug,
-            employeeCode: fp.employeeCode,
-            designation: fp.designation,
-            courseTeacherAssignments: courseRows,
-            classTeacherAssignments: classRows,
+        if (attRow) {
+          attendant = {
+            assignmentId: attRow.assignmentId,
+            collegeId: attRow.collegeId,
+            collegeSlug: attRow.collegeSlug,
+            collegeName: attRow.collegeName,
           };
         }
       }
+
+      // Faculty is a non-login academic profile ONLY — never populated on login sessions.
+      const faculty: AuthSessionUser["faculty"] = null;
 
       let accountant: AuthSessionUser["accountant"] = null;
       if (roles.includes("accountant")) {
@@ -384,10 +370,12 @@ export function createDrizzleAuthRepository(rawDb: unknown): AuthRepository {
         accountStatus: profile.accountStatus,
         primaryRole,
         roles,
-        collegeSlugs,
+        collegeSlugs: attendant ? [attendant.collegeSlug] : collegeSlugs,
         portalPath: ROLE_PORTAL_PATHS[primaryRole],
         workstationVerified: sessionMeta?.workstationVerified ?? false,
+        mustChangePassword: profile.mustChangePassword,
         student,
+        attendant,
         faculty,
         accountant,
       };
@@ -459,7 +447,9 @@ export function createDrizzleAuthRepository(rawDb: unknown): AuthRepository {
           ),
         );
 
-      const staffRoles = roleRows.map((r) => r.role).filter((r) => r !== "student");
+      const staffRoles = roleRows
+        .map((r) => r.role)
+        .filter((r): r is UserRole => r !== "student" && LOGIN_ROLE_SET.has(r));
       if (staffRoles.length === 0) return null;
 
       return {
@@ -857,103 +847,10 @@ export function createDrizzleAuthRepository(rawDb: unknown): AuthRepository {
       });
     },
 
-    async provisionFaculty(input, actor, meta) {
-      const [college] = await db
-        .select({ id: colleges.id })
-        .from(colleges)
-        .where(eq(colleges.slug, input.collegeSlug))
-        .limit(1);
-      if (!college) throw new Error("COLLEGE_NOT_FOUND");
-
-      return db.transaction(async (tx) => {
-        const [user] = await tx
-          .insert(userProfiles)
-          .values({
-            fullName: input.fullName,
-            email: input.email ?? null,
-            primaryMobile: input.phone,
-            accountStatus: input.activateImmediately ? "active" : "pending",
-            activatedAt: input.activateImmediately ? new Date() : null,
-          })
-          .returning({ id: userProfiles.id });
-        const userId = user!.id;
-
-        await tx.insert(userRoleAssignments).values({
-          userId,
-          role: "faculty",
-          isActive: true,
-          assignedByUserId: actor.userId,
-        });
-        await tx.insert(userCollegeAssignments).values({
-          userId,
-          collegeId: college.id,
-          isPrimary: true,
-          isActive: true,
-        });
-        await tx.insert(userMobileNumbers).values({
-          userId,
-          mobileE164: input.phone,
-          isPrimary: true,
-          isVerified: true,
-          verifiedAt: new Date(),
-        });
-
-        const [fp] = await tx
-          .insert(facultyProfiles)
-          .values({
-            userId,
-            collegeId: college.id,
-            departmentId: input.departmentId ?? null,
-            employeeCode: input.employeeCode,
-            fullName: input.fullName,
-            designation: input.designation,
-            qualification: input.qualification ?? null,
-            isActive: input.activateImmediately,
-            isPublicListed: input.isPublicListed,
-          })
-          .returning({ id: facultyProfiles.id });
-        const facultyId = fp!.id;
-
-        for (const ca of input.courseAssignments) {
-          await tx.insert(facultyCourseAssignments).values({
-            facultyId,
-            courseId: ca.courseId,
-            subjectId: ca.subjectId ?? null,
-            sectionId: ca.sectionId ?? null,
-            academicYearId: ca.academicYearId,
-            isActive: true,
-          });
-        }
-
-        if (input.classTeacherAssignment) {
-          await tx.insert(classTeacherAssignments).values({
-            facultyId,
-            classId: input.classTeacherAssignment.classId,
-            sectionId: input.classTeacherAssignment.sectionId,
-            academicYearId: input.classTeacherAssignment.academicYearId,
-            isActive: true,
-          });
-        }
-
-        await tx.insert(auditLogs).values({
-          requestId: meta.requestId,
-          actorUserId: actor.userId,
-          actorRole: actor.primaryRole,
-          collegeId: college.id,
-          action: "admin.faculty.provisioned",
-          entityType: "faculty_profiles",
-          entityId: facultyId,
-          newState: {
-            employeeCode: input.employeeCode,
-            collegeSlug: input.collegeSlug,
-            courseAssignmentCount: input.courseAssignments.length,
-            hasClassTeacherAssignment: Boolean(input.classTeacherAssignment),
-          },
-          ipAddress: meta.ipAddress ?? null,
-        });
-
-        return { userId, facultyId, employeeCode: input.employeeCode };
-      });
+    async provisionFaculty() {
+      throw new Error(
+        "FACULTY_LOGIN_DISABLED: Faculty is a non-login academic profile ONLY. Use academic faculty profile management instead.",
+      );
     },
 
     async updateAccountStatus(targetUserId, input, actor, meta) {

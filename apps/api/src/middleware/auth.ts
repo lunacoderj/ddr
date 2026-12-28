@@ -55,11 +55,31 @@ export function createRequireAuth(
       );
     }
 
+    // Server-side enforcement of temporary password change (M-3) — never trusts client flag!
+    if (
+      resolved.user.mustChangePassword === true &&
+      !MUST_CHANGE_PASSWORD_ALLOWED_PATHS.has(c.req.path)
+    ) {
+      return errorResponse(
+        c,
+        403,
+        "FORBIDDEN",
+        "Password change required before accessing institutional resources.",
+      );
+    }
+
     c.set("authUser", resolved.user);
     c.set("authSessionId", resolved.sessionId);
     await next();
   };
 }
+
+const MUST_CHANGE_PASSWORD_ALLOWED_PATHS = new Set([
+  "/api/v1/auth/me",
+  "/api/v1/auth/logout",
+  "/api/v1/auth/v2/accountant/change-password",
+  "/api/v1/auth/v2/accountant/workstation/register",
+]);
 
 /**
  * Role authorization guard (deny-by-default).

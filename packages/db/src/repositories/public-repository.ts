@@ -7,6 +7,7 @@ import type {
   PublicEnquiryCreateResponse,
   PublicEvent,
   PublicEventsQuery,
+  PublicFacultyFilterQuery,
   PublicFacultyMember,
   PublicListQuery,
   PublicNotice,
@@ -53,7 +54,12 @@ export interface PublicRepository {
   getCourseBySlug(slug: string): Promise<PublicCourse | null>;
   listNotices(query: PublicListQuery): Promise<PaginatedResult<PublicNotice>>;
   listEvents(query: PublicEventsQuery): Promise<PaginatedResult<PublicEvent>>;
-  listFaculty(query: PublicListQuery): Promise<PaginatedResult<PublicFacultyMember>>;
+  listFaculty(query: PublicFacultyFilterQuery): Promise<PaginatedResult<PublicFacultyMember>>;
+  listPublicFacultyFilterOptions(collegeSlug?: CollegeSlug): Promise<{
+    courses: Array<{ id: string; title: string; collegeSlug: CollegeSlug }>;
+    academicYears: Array<{ id: string; label: string }>;
+    subjects: Array<{ id: string; title: string; code: string; courseId: string }>;
+  }>;
   createAdmissionEnquiry(
     input: PublicEnquiryCreateInput,
     ctx: CreateEnquiryContext,
@@ -417,20 +423,52 @@ export function createDrizzlePublicRepository(rawDb: unknown): PublicRepository 
       return buildPage(items.slice(start, start + query.limit), total, query.page, query.limit);
     },
 
-    async listFaculty(query: PublicListQuery): Promise<PaginatedResult<PublicFacultyMember>> {
+    async listFaculty(query: PublicFacultyFilterQuery): Promise<PaginatedResult<PublicFacultyMember>> {
       const filters = [sql`1 = 1`];
       if (query.collegeSlug) {
-        filters.push(sql`college_slug = ${query.collegeSlug}`);
+        filters.push(sql`p.college_slug = ${query.collegeSlug}`);
       }
       if (query.search) {
         const pattern = `%${escapeLike(query.search)}%`;
-        filters.push(sql`(full_name ILIKE ${pattern} OR designation ILIKE ${pattern})`);
+        filters.push(
+          sql`(p.full_name ILIKE ${pattern} OR p.designation ILIKE ${pattern} OR COALESCE(p.department_name, '') ILIKE ${pattern} OR COALESCE(p.qualification, '') ILIKE ${pattern})`,
+        );
+      }
+      if (query.courseId) {
+        filters.push(
+          sql`EXISTS (
+            SELECT 1 FROM public.faculty_course_assignments fca
+            WHERE fca.faculty_id = p.id
+              AND fca.is_active = true
+              AND fca.course_id = ${query.courseId}::uuid
+          )`,
+        );
+      }
+      if (query.academicYearId) {
+        filters.push(
+          sql`EXISTS (
+            SELECT 1 FROM public.faculty_course_assignments fca
+            WHERE fca.faculty_id = p.id
+              AND fca.is_active = true
+              AND fca.academic_year_id = ${query.academicYearId}::uuid
+          )`,
+        );
+      }
+      if (query.subjectId) {
+        filters.push(
+          sql`EXISTS (
+            SELECT 1 FROM public.faculty_course_assignments fca
+            WHERE fca.faculty_id = p.id
+              AND fca.is_active = true
+              AND fca.subject_id = ${query.subjectId}::uuid
+          )`,
+        );
       }
       const whereSql = sql.join(filters, sql` AND `);
 
       // Queries the hardened public_faculty_profiles view — never selects employee_code/user_id/phone/email
       const countRes = await db.execute<{ count: number }>(
-        sql`SELECT count(*)::int AS count FROM public.public_faculty_profiles WHERE ${whereSql}`,
+        sql`SELECT count(*)::int AS count FROM public.public_faculty_profiles p WHERE ${whereSql}`,
       );
       const total = Number(countRes.rows[0]?.count ?? 0);
 
@@ -443,13 +481,95 @@ export function createDrizzlePublicRepository(rawDb: unknown): PublicRepository 
         department_name: string | null;
         qualification: string | null;
         photo_url: string | null;
+        gender: string | null;
+        teaching_experience_years: number | null;
+        experience_summary: string | null;
       }>(
-        sql`SELECT id, college_slug, full_name, designation, department_name, qualification, photo_url
-            FROM public.public_faculty_profiles
+        sql`SELECT
+              p.id, p.college_slug, p.full_name, p.designation, p.department_name,
+              p.qualification, p.photo_url, p.gender, p.teaching_experience_years, p.experience_summary
+            FROM public.public_faculty_profiles p
             WHERE ${whereSql}
-            ORDER BY full_name ASC
+            ORDER BY p.full_name ASC
             LIMIT ${query.limit} OFFSET ${offset}`,
       );
+
+      const facultyIds = res.rows.map((r) => r.id);
+      const coursesByFaculty = new Map<string, Array<{ id: string; title: string }>>();
+      const yearsByFaculty = new Map<string, Array<{ id: string; label: string }>>();
+      const subjectsByFaculty = new Map<string, Array<{ id: string; title: string; code: string }>>();
+      const ctByFaculty = new Map<string, Array<{ className: string; sectionLabel: string }>>();
+
+      if (facultyIds.length > 0) {
+        const idList = sql.join(
+          facultyIds.map((id) => sql`${id}::uuid`),
+          sql`, `,
+        );
+        const fcaRes = await db.execute<{
+          faculty_id: string;
+          course_id: string;
+          course_title: string;
+          academic_year_id: string;
+          academic_year_label: string;
+          subject_id: string | null;
+          subject_title: string | null;
+          subject_code: string | null;
+        }>(sql`
+          SELECT
+            fca.faculty_id,
+            cr.id AS course_id,
+            cr.title AS course_title,
+            ay.id AS academic_year_id,
+            ay.label AS academic_year_label,
+            sub.id AS subject_id,
+            sub.title AS subject_title,
+            sub.code AS subject_code
+          FROM public.faculty_course_assignments fca
+          INNER JOIN public.courses cr ON cr.id = fca.course_id
+          INNER JOIN public.academic_years ay ON ay.id = fca.academic_year_id
+          LEFT JOIN public.subjects sub ON sub.id = fca.subject_id
+          WHERE fca.is_active = true
+            AND fca.faculty_id IN (${idList})
+        `);
+
+        for (const row of fcaRes.rows) {
+          const cList = coursesByFaculty.get(row.faculty_id) ?? [];
+          if (!cList.some((c) => c.id === row.course_id)) {
+            cList.push({ id: row.course_id, title: row.course_title });
+            coursesByFaculty.set(row.faculty_id, cList);
+          }
+          const yList = yearsByFaculty.get(row.faculty_id) ?? [];
+          if (!yList.some((y) => y.id === row.academic_year_id)) {
+            yList.push({ id: row.academic_year_id, label: row.academic_year_label });
+            yearsByFaculty.set(row.faculty_id, yList);
+          }
+          if (row.subject_id && row.subject_title && row.subject_code) {
+            const sList = subjectsByFaculty.get(row.faculty_id) ?? [];
+            if (!sList.some((s) => s.id === row.subject_id)) {
+              sList.push({ id: row.subject_id, title: row.subject_title, code: row.subject_code });
+              subjectsByFaculty.set(row.faculty_id, sList);
+            }
+          }
+        }
+
+        const ctRes = await db.execute<{
+          faculty_id: string;
+          class_name: string;
+          section_label: string;
+        }>(sql`
+          SELECT cta.faculty_id, cl.name AS class_name, sec.label AS section_label
+          FROM public.class_teacher_assignments cta
+          INNER JOIN public.classes cl ON cl.id = cta.class_id
+          INNER JOIN public.sections sec ON sec.id = cta.section_id
+          WHERE cta.is_active = true
+            AND cta.faculty_id IN (${idList})
+        `);
+        for (const row of ctRes.rows) {
+          const list = ctByFaculty.get(row.faculty_id) ?? [];
+          list.push({ className: row.class_name, sectionLabel: row.section_label });
+          ctByFaculty.set(row.faculty_id, list);
+        }
+      }
 
       const items: PublicFacultyMember[] = res.rows.map((r) => ({
         id: r.id,
@@ -458,11 +578,45 @@ export function createDrizzlePublicRepository(rawDb: unknown): PublicRepository 
         designation: r.designation,
         department: r.department_name,
         qualification: r.qualification,
+        gender: r.gender,
+        teachingExperienceYears: r.teaching_experience_years,
+        experienceSummary: r.experience_summary,
         photoUrl: r.photo_url,
+        courses: coursesByFaculty.get(r.id) ?? [],
+        academicYears: yearsByFaculty.get(r.id) ?? [],
+        subjects: subjectsByFaculty.get(r.id) ?? [],
+        classTeacherSections: ctByFaculty.get(r.id) ?? [],
         isPublished: true,
       }));
 
       return buildPage(items, total, query.page, query.limit);
+    },
+
+    async listPublicFacultyFilterOptions(collegeSlug?: CollegeSlug) {
+      const colFilter = collegeSlug ? sql`AND c.slug = ${collegeSlug}::public.college_slug` : sql``;
+      const courseRes = await db.execute<{ id: string; title: string; college_slug: CollegeSlug }>(sql`
+        SELECT DISTINCT cr.id, cr.title, c.slug AS college_slug
+        FROM public.courses cr
+        INNER JOIN public.colleges c ON c.id = cr.college_id
+        WHERE cr.is_published = true AND c.is_published = true ${colFilter}
+        ORDER BY cr.title ASC
+      `);
+      const yearRes = await db.execute<{ id: string; label: string }>(sql`
+        SELECT id, label FROM public.academic_years ORDER BY label DESC
+      `);
+      const subRes = await db.execute<{ id: string; title: string; code: string; course_id: string }>(sql`
+        SELECT DISTINCT s.id, s.title, s.code, s.course_id
+        FROM public.subjects s
+        INNER JOIN public.courses cr ON cr.id = s.course_id
+        INNER JOIN public.colleges c ON c.id = cr.college_id
+        WHERE cr.is_published = true AND c.is_published = true ${colFilter}
+        ORDER BY s.title ASC
+      `);
+      return {
+        courses: courseRes.rows.map((r) => ({ id: r.id, title: r.title, collegeSlug: r.college_slug })),
+        academicYears: yearRes.rows.map((r) => ({ id: r.id, label: r.label })),
+        subjects: subRes.rows.map((r) => ({ id: r.id, title: r.title, code: r.code, courseId: r.course_id })),
+      };
     },
 
     async createAdmissionEnquiry(

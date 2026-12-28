@@ -5,9 +5,11 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -181,13 +183,23 @@ export const notifications = pgTable(
     body: text("body").notNull(),
     channel: notificationChannelEnum("channel").notNull().default("in_app"),
     status: notificationStatusEnum("status").notNull().default("queued"),
+    notificationType: varchar("notification_type", { length: 64 }).notNull().default("general"),
+    idempotencyKey: varchar("idempotency_key", { length: 180 }),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    readAt: timestamp("read_at", { withTimezone: true }),
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex("uq_notifications_idempotency_key")
+      .on(table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} IS NOT NULL`),
     index("idx_notifications_recipient_status").on(table.recipientUserId, table.status),
+    index("idx_notifications_recipient_unread")
+      .on(table.recipientUserId, table.createdAt)
+      .where(sql`${table.readAt} IS NULL`),
   ],
 );
 

@@ -64,9 +64,9 @@ export const AdministrationOverviewSchema = z.object({
   roles: z.object({
     super_admin: z.number().int().nonnegative(),
     principal: z.number().int().nonnegative(),
-    faculty: z.number().int().nonnegative(),
-    student: z.number().int().nonnegative(),
     accountant: z.number().int().nonnegative(),
+    attendant: z.number().int().nonnegative(),
+    student: z.number().int().nonnegative(),
   }),
   security: z.object({
     activeSessions: z.number().int().nonnegative(),

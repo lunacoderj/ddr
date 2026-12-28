@@ -98,7 +98,7 @@ describe("Phase 6 Stage 7 Migration 0005: Fee Installment Templates, Metadata, C
       const principalUid = await mkUser("TEST_PR_C", "+919200000002", "principal", null);
       const nursAcctUid = await mkUser("TEST_NA_C", "+919200000003", "accountant", cols.nursing!);
       const paraAcctUid = await mkUser("TEST_PA_C", "+919200000004", "accountant", cols.paramedical!);
-      const nursFacUid = await mkUser("TEST_NF_C", "+919200000005", "faculty", cols.nursing!);
+      const nursFacUid = await mkUser("TEST_NF_C", "+919200000005", "attendant", cols.nursing!);
 
       // 1. fee_structures status CHECK & exact NUMERIC(14,2)
       const structId = (
@@ -195,15 +195,15 @@ describe("Phase 6 Stage 7 Migration 0005: Fee Installment Templates, Metadata, C
         ),
       );
 
-      // 6. Clean rollback of 0005 leaves 56 tables, re-apply brings back 57
+      // 6. Clean rollback of 0005 leaves 75 tables, re-apply brings back 76
       await db.exec(await readFile(rollback0005Path, "utf8"));
       const afterRb = await db.query<{ count: string }>("SELECT count(*)::text AS count FROM pg_tables WHERE schemaname = 'public'");
-      assert.equal(afterRb.rows[0]?.count, "56");
+      assert.equal(afterRb.rows[0]?.count, "75");
 
       const sql0005 = await readFile(path.join(migrationsDir, "0005_phase6_fee_attendance_config.sql"), "utf8");
       await db.exec(sql0005);
       const afterRe = await db.query<{ count: string }>("SELECT count(*)::text AS count FROM pg_tables WHERE schemaname = 'public'");
-      assert.equal(afterRe.rows[0]?.count, "57");
+      assert.equal(afterRe.rows[0]?.count, "76");
     } finally {
       await db.close();
     }

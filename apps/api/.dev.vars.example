@@ -13,10 +13,12 @@ DATABASE_URL="postgresql://USER:PASSWORD@HOST:6543/postgres?sslmode=require"
 # Direct PostgreSQL URL (used ONLY by `packages/db` migration/seed CLI scripts, never in Worker runtime)
 # DATABASE_DIRECT_URL="postgresql://USER:PASSWORD@HOST:5432/postgres?sslmode=require"
 
-# Future Phase 5+ Supabase project placeholders (never expose service-role key to web/mobile)
-SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
-SUPABASE_ANON_KEY="REPLACE_WITH_SUPABASE_ANON_KEY"
-SUPABASE_SERVICE_ROLE_KEY="REPLACE_WITH_SERVER_ONLY_SERVICE_ROLE_KEY"
+# NOT REQUIRED / UNUSED BY RUNTIME (kept commented for reference only).
+# Backend uses direct PostgreSQL (DATABASE_URL / Hyperdrive) + Firebase Auth + Cloudflare R2.
+# Do NOT store SUPABASE_SERVICE_ROLE_KEY in Worker staging/production secrets.
+# SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
+# SUPABASE_ANON_KEY="UNUSED_BY_RUNTIME"
+# SUPABASE_SERVICE_ROLE_KEY="UNUSED_BY_RUNTIME_DO_NOT_SET"
 
 # Free-first local adapters
 STORAGE_PROVIDER="local"

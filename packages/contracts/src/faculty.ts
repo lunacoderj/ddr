@@ -101,6 +101,9 @@ export const FacultyListItemSchema = z.object({
   fullName: z.string(),
   designation: z.string(),
   qualification: z.string().nullable(),
+  gender: z.string().nullable(),
+  teachingExperienceYears: z.number().int().nonnegative().nullable(),
+  experienceSummary: z.string().nullable(),
   collegeSlug: CollegeSlugSchema,
   collegeName: z.string(),
   departmentId: z.string().uuid().nullable(),
@@ -123,6 +126,9 @@ export const FacultyDetailSchema = z.object({
   fullName: z.string(),
   designation: z.string(),
   qualification: z.string().nullable(),
+  gender: z.string().nullable(),
+  teachingExperienceYears: z.number().int().nonnegative().nullable(),
+  experienceSummary: z.string().nullable(),
   photoUrl: z.string().nullable(),
   email: z.string().nullable(),
   primaryMobile: z.string().nullable(),
@@ -188,6 +194,9 @@ export const RegisterFacultySchema = z.object({
   // Step 1: Personal
   fullName: z.string().trim().min(2, "Full name is required.").max(160),
   qualification: z.string().trim().max(200).nullable().optional(),
+  gender: z.string().trim().max(32).nullable().optional(),
+  teachingExperienceYears: z.coerce.number().int().min(0).max(80).nullable().optional(),
+  experienceSummary: z.string().trim().max(1500).nullable().optional(),
   photoUrl: z
     .string()
     .trim()
@@ -219,6 +228,9 @@ export const UpdateFacultyProfileSchema = z.object({
   fullName: z.string().trim().min(2).max(160).optional(),
   designation: z.string().trim().min(2).max(120).optional(),
   qualification: z.string().trim().max(200).nullable().optional(),
+  gender: z.string().trim().max(32).nullable().optional(),
+  teachingExperienceYears: z.coerce.number().int().min(0).max(80).nullable().optional(),
+  experienceSummary: z.string().trim().max(1500).nullable().optional(),
   photoUrl: z
     .string()
     .trim()

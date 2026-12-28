@@ -1,7 +1,12 @@
-export const DB_SCHEMA_STATUS = "phase-6-stage-9-ready" as const;
+export const DB_SCHEMA_STATUS = "phase-6-stage-17-ready" as const;
 
 export * from "./schema/index.ts";
 export { createDb, type DdrDatabase, type DdrDbHandle } from "./client.ts";
+export {
+  DynamicAcademicDomainError,
+  createDrizzleDynamicAcademicRepository,
+  type DynamicAcademicRepository,
+} from "./repositories/dynamic-academic-repository.ts";
 export {
   AcademicDomainError,
   createDrizzleAcademicRepository,
@@ -22,6 +27,18 @@ export {
   createDrizzleAdminRepository,
   type AdminRepository,
 } from "./repositories/admin-repository.ts";
+export {
+  AuthV2DomainError,
+  createDrizzleAuthV2Repository,
+  type AccountantCredentialRow,
+  type AuthV2Repository,
+  type AuthV2UserRecord,
+} from "./repositories/auth-v2-repository.ts";
+export {
+  FeedbackDomainError,
+  createDrizzleFeedbackRepository,
+  type FeedbackRepository,
+} from "./repositories/feedback-repository.ts";
 export {
   ConfigDomainError,
   createDrizzleConfigRepository,
@@ -61,6 +78,20 @@ export {
   type RequestMeta,
   type StoredOtpChallenge,
 } from "./repositories/auth-repository.ts";
+export {
+  AttendanceWorkflowError,
+  computeZonedDeadlineUtc,
+  createDrizzleAttendanceWorkflowRepository,
+  getLocalDateString,
+  type AttendanceWorkflowRepository,
+  type DeadlineProcessorResult,
+} from "./repositories/attendance-workflow-repository.ts";
+export {
+  createDrizzleNotificationRepository,
+  insertNotificationIdempotent,
+  type CreateNotificationInput,
+  type NotificationRepository,
+} from "./repositories/notification-repository.ts";
 export {
   createDrizzleRbacRepository,
   type RbacRepository,

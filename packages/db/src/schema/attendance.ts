@@ -15,7 +15,13 @@ import {
 } from "drizzle-orm/pg-core";
 import { userProfiles } from "./access.ts";
 import { facultyProfiles, studentProfiles } from "./academics.ts";
-import { attendanceStatusEnum } from "./enums.ts";
+import {
+  attendanceCorrectionStatusEnum,
+  attendanceModeEnum,
+  attendanceSessionSlotEnum,
+  attendanceSessionStatusEnum,
+  attendanceStatusEnum,
+} from "./enums.ts";
 import { academicYears, classes, colleges, courses, sections, subjects } from "./institution.ts";
 
 export const attendanceSessions = pgTable(
@@ -37,18 +43,41 @@ export const attendanceSessions = pgTable(
     subjectId: uuid("subject_id").references(() => subjects.id, {
       onDelete: "set null",
     }),
-    facultyId: uuid("faculty_id")
-      .notNull()
-      .references(() => facultyProfiles.id, { onDelete: "restrict" }),
+    facultyId: uuid("faculty_id").references(() => facultyProfiles.id, { onDelete: "restrict" }),
+    attendantUserId: uuid("attendant_user_id").references(() => userProfiles.id, {
+      onDelete: "restrict",
+    }),
     sessionDate: date("session_date").notNull(),
     periodLabel: varchar("period_label", { length: 40 }).notNull(),
+    sessionSlot: attendanceSessionSlotEnum("session_slot"),
+    sessionStatus: attendanceSessionStatusEnum("session_status").notNull().default("submitted"),
+    timezone: varchar("timezone", { length: 64 }).notNull().default("Asia/Kolkata"),
+    ruleModeSnapshot: attendanceModeEnum("rule_mode_snapshot"),
+    deadlineAt: timestamp("deadline_at", { withTimezone: true }),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    lockedByUserId: uuid("locked_by_user_id").references(() => userProfiles.id, {
+      onDelete: "set null",
+    }),
+    autoLocked: boolean("auto_locked").notNull().default(false),
+    activeCorrectionRequestId: uuid("active_correction_request_id"),
+    relockedAt: timestamp("relocked_at", { withTimezone: true }),
     markedAt: timestamp("marked_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex("uq_attendance_sessions_section_date_slot")
+      .on(table.sectionId, table.sessionDate, table.sessionSlot)
+      .where(sql`${table.sessionSlot} IS NOT NULL`),
     index("idx_attendance_sessions_section_date").on(table.sectionId, table.sessionDate),
     index("idx_attendance_sessions_college_date").on(table.collegeId, table.sessionDate),
+    index("idx_attendance_sessions_college_slot_date").on(
+      table.collegeId,
+      table.sessionDate,
+      table.sessionSlot,
+    ),
   ],
 );
 
@@ -72,9 +101,12 @@ export const studentAttendanceRecords = pgTable(
       .notNull()
       .references(() => courses.id, { onDelete: "restrict" }),
     status: attendanceStatusEnum("status").notNull(),
-    markedByFacultyId: uuid("marked_by_faculty_id")
-      .notNull()
-      .references(() => facultyProfiles.id, { onDelete: "restrict" }),
+    markedByFacultyId: uuid("marked_by_faculty_id").references(() => facultyProfiles.id, {
+      onDelete: "restrict",
+    }),
+    markedByUserId: uuid("marked_by_user_id").references(() => userProfiles.id, {
+      onDelete: "restrict",
+    }),
     remarks: text("remarks"),
     markedAt: timestamp("marked_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -103,9 +135,16 @@ export const attendanceCorrections = pgTable(
     previousStatus: attendanceStatusEnum("previous_status").notNull(),
     newStatus: attendanceStatusEnum("new_status").notNull(),
     reason: text("reason").notNull(),
-    correctedByFacultyId: uuid("corrected_by_faculty_id")
-      .notNull()
-      .references(() => facultyProfiles.id, { onDelete: "restrict" }),
+    correctedByFacultyId: uuid("corrected_by_faculty_id").references(() => facultyProfiles.id, {
+      onDelete: "restrict",
+    }),
+    correctedByUserId: uuid("corrected_by_user_id").references(() => userProfiles.id, {
+      onDelete: "restrict",
+    }),
+    correctionRequestId: uuid("correction_request_id"),
+    sessionId: uuid("session_id").references(() => attendanceSessions.id, {
+      onDelete: "restrict",
+    }),
     isClassTeacherCorrection: boolean("is_class_teacher_correction").notNull().default(false),
     correctedAt: timestamp("corrected_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -166,5 +205,153 @@ export const attendancePolicies = pgTable(
       table.academicYearId,
       table.isActive,
     ),
+  ],
+);
+
+/**
+ * Migration 0009: 1 active Attendant per college (and 1 college per active Attendant).
+ */
+export const attendantAssignments = pgTable(
+  "attendant_assignments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => userProfiles.id, { onDelete: "restrict" }),
+    collegeId: uuid("college_id")
+      .notNull()
+      .references(() => colleges.id, { onDelete: "restrict" }),
+    isActive: boolean("is_active").notNull().default(true),
+    assignedByUserId: uuid("assigned_by_user_id").references(() => userProfiles.id, {
+      onDelete: "set null",
+    }),
+    assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("uq_active_attendant_per_college")
+      .on(table.collegeId)
+      .where(sql`${table.isActive} = true`),
+    uniqueIndex("uq_active_attendant_per_user")
+      .on(table.userId)
+      .where(sql`${table.isActive} = true`),
+    index("idx_attendant_assignments_college").on(table.collegeId, table.isActive),
+  ],
+);
+
+/**
+ * Migration 0009: Principal-controlled per-college attendance rules (Option 1/2/3).
+ */
+export const collegeAttendanceRules = pgTable(
+  "college_attendance_rules",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    collegeId: uuid("college_id")
+      .notNull()
+      .unique()
+      .references(() => colleges.id, { onDelete: "restrict" }),
+    mode: attendanceModeEnum("mode").notNull().default("flexible"),
+    timezone: varchar("timezone", { length: 64 }).notNull().default("Asia/Kolkata"),
+    morningDeadlineTime: varchar("morning_deadline_time", { length: 5 }).notNull().default("12:00"),
+    afternoonDeadlineTime: varchar("afternoon_deadline_time", { length: 5 }).notNull().default("16:00"),
+    effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull().defaultNow(),
+    updatedByUserId: uuid("updated_by_user_id").references(() => userProfiles.id, {
+      onDelete: "set null",
+    }),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "chk_morning_deadline_hhmm",
+      sql`${table.morningDeadlineTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
+    check(
+      "chk_afternoon_deadline_hhmm",
+      sql`${table.afternoonDeadlineTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
+    check(
+      "chk_deadline_order",
+      sql`${table.morningDeadlineTime} < ${table.afternoonDeadlineTime}`,
+    ),
+  ],
+);
+
+/**
+ * Migration 0009: Append-only history of Principal attendance rule switches.
+ */
+export const attendanceRuleHistory = pgTable(
+  "attendance_rule_history",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    batchId: uuid("batch_id").notNull(),
+    collegeId: uuid("college_id")
+      .notNull()
+      .references(() => colleges.id, { onDelete: "restrict" }),
+    selectedColleges: text("selected_colleges").array().notNull(),
+    previousMode: attendanceModeEnum("previous_mode"),
+    newMode: attendanceModeEnum("new_mode").notNull(),
+    previousMorningTime: varchar("previous_morning_time", { length: 5 }),
+    newMorningTime: varchar("new_morning_time", { length: 5 }).notNull(),
+    previousAfternoonTime: varchar("previous_afternoon_time", { length: 5 }),
+    newAfternoonTime: varchar("new_afternoon_time", { length: 5 }).notNull(),
+    timezone: varchar("timezone", { length: 64 }).notNull(),
+    changedByUserId: uuid("changed_by_user_id")
+      .notNull()
+      .references(() => userProfiles.id, { onDelete: "restrict" }),
+    reason: text("reason"),
+    effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_attendance_rule_history_college_created").on(table.collegeId, table.createdAt),
+    index("idx_attendance_rule_history_batch").on(table.batchId),
+  ],
+);
+
+/**
+ * Migration 0009: Attendant correction requests -> Principal approval -> single-session unlock -> relock.
+ */
+export const attendanceCorrectionRequests = pgTable(
+  "attendance_correction_requests",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    collegeId: uuid("college_id")
+      .notNull()
+      .references(() => colleges.id, { onDelete: "restrict" }),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => attendanceSessions.id, { onDelete: "restrict" }),
+    sessionDate: date("session_date").notNull(),
+    sessionSlot: attendanceSessionSlotEnum("session_slot").notNull(),
+    requestedByUserId: uuid("requested_by_user_id")
+      .notNull()
+      .references(() => userProfiles.id, { onDelete: "restrict" }),
+    reason: text("reason").notNull(),
+    status: attendanceCorrectionStatusEnum("status").notNull().default("pending"),
+    decidedByUserId: uuid("decided_by_user_id").references(() => userProfiles.id, {
+      onDelete: "set null",
+    }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionReason: text("decision_reason"),
+    unlockedAt: timestamp("unlocked_at", { withTimezone: true }),
+    relockedAt: timestamp("relocked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("chk_correction_reason_length", sql`length(trim(${table.reason})) >= 5`),
+    uniqueIndex("uq_open_correction_per_session")
+      .on(table.sessionId)
+      .where(sql`${table.status} IN ('pending', 'approved')`),
+    index("idx_correction_requests_college_status").on(
+      table.collegeId,
+      table.status,
+      table.createdAt,
+    ),
+    index("idx_correction_requests_requester").on(table.requestedByUserId, table.createdAt),
   ],
 );

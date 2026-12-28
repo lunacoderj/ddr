@@ -81,7 +81,7 @@ describe("Phase 6 Migration 0004: bulk import tables, attendance policies, const
 
       const superUid = await mkUser("TEST_SA", "+919100000001", "super_admin", null, true);
       const principalUid = await mkUser("TEST_PR", "+919100000002", "principal", null);
-      const nursFacultyUid = await mkUser("TEST_NF", "+919100000003", "faculty", col.nursing!);
+      const nursFacultyUid = await mkUser("TEST_NF", "+919100000003", "attendant", col.nursing!);
       const paraStudentUid = await mkUser("TEST_PS", "+919100000004", "student", col.paramedical!);
 
       // 1. Bulk import job + row constraints
@@ -209,23 +209,31 @@ describe("Phase 6 Migration 0004: bulk import tables, attendance policies, const
         assert.equal((await db.query("SELECT id FROM public.attendance_policies")).rows.length, 0);
       });
 
-      // 4. Standalone rollback in reverse migration order (0005 -> 0004) leaves 53 tables & existing data intact
+      // 4. Standalone rollback in reverse migration order (0008 -> 0007 -> 0006 -> 0005 -> 0004) leaves 53 tables & existing data intact
+      await db.exec(await readFile(path.resolve(__dirname, "../migrations/rollback/0008_phase6_rollback.sql"), "utf8"));
+      await db.exec(await readFile(path.resolve(__dirname, "../migrations/rollback/0007_phase6_rollback.sql"), "utf8"));
+      await db.exec(await readFile(path.resolve(__dirname, "../migrations/rollback/0006_phase6_rollback.sql"), "utf8"));
       const rollback0005Sql = await readFile(path.resolve(__dirname, "../migrations/rollback/0005_phase6_rollback.sql"), "utf8");
       await db.exec(rollback0005Sql);
       const rollbackSql = await readFile(phase6RollbackPath, "utf8");
       await db.exec(rollbackSql);
       const tblCount = await db.query<{ count: string }>("SELECT count(*)::text AS count FROM pg_tables WHERE schemaname = 'public'");
-      assert.equal(tblCount.rows[0]?.count, "53");
+      assert.equal(tblCount.rows[0]?.count, "63");
       const yrCount = await db.query<{ count: string }>("SELECT count(*)::text AS count FROM public.academic_years");
       assert.equal(yrCount.rows[0]?.count, "1");
 
-      // Re-applying 0004 + 0005 cleanly restores 57 tables
-      const mig4 = await readFile(path.join(migrationsDir, "0004_phase6_imports_and_policies.sql"), "utf8");
-      await db.exec(mig4);
-      const mig5 = await readFile(path.join(migrationsDir, "0005_phase6_fee_attendance_config.sql"), "utf8");
-      await db.exec(mig5);
+      // Re-applying 0004..0008 cleanly restores 76 tables
+      for (const f of [
+        "0004_phase6_imports_and_policies.sql",
+        "0005_phase6_fee_attendance_config.sql",
+        "0006_phase6_firebase_auth_and_credentials.sql",
+        "0007_phase6_feedback_and_payment_feedback.sql",
+        "0008_phase6_auth_v2_security_hardening.sql",
+      ]) {
+        await db.exec(await readFile(path.join(migrationsDir, f), "utf8"));
+      }
       const restoredCount = await db.query<{ count: string }>("SELECT count(*)::text AS count FROM pg_tables WHERE schemaname = 'public'");
-      assert.equal(restoredCount.rows[0]?.count, "57");
+      assert.equal(restoredCount.rows[0]?.count, "76");
     } finally {
       await db.close();
     }

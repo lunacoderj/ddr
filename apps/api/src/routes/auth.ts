@@ -7,6 +7,7 @@ import {
   normalizeIndianPhoneE164,
   type RequestOtpResponse,
 } from "@ddr/contracts";
+import { isHostedEnvironment } from "../adapters/index.ts";
 import type { RateLimitProvider } from "../adapters/types.ts";
 import { loadServerEnv, type WorkerBindings } from "../config/env.ts";
 import { createRequireAuth, type AuthVariables } from "../middleware/auth.ts";
@@ -66,6 +67,13 @@ export function createAuthRouter(options: AuthRouterOptions) {
     resolveProvider: options.resolveRateLimiter,
   });
 
+  const refreshLimit = createRateLimitMiddleware({
+    keyPrefix: "auth_refresh",
+    limit: 30,
+    windowSeconds: 600,
+    resolveProvider: options.resolveRateLimiter,
+  });
+
   // POST /api/v1/auth/otp/request
   router.post("/otp/request", otpRequestLimit, async (c) => {
     let rawBody: unknown;
@@ -87,18 +95,14 @@ export function createAuthRouter(options: AuthRouterOptions) {
     }
 
     const env = loadServerEnv(c.env ?? {});
-    const isProd = env.APP_ENV === "production" || env.NODE_ENV === "production";
+    const isHosted = isHostedEnvironment(env);
 
-    if (isProd && env.OTP_PROVIDER === "dev_simulator") {
-      throw new ApiError(503, "SERVICE_UNAVAILABLE", "Development OTP simulator is disabled in production.");
-    }
-
-    if (env.OTP_PROVIDER === "dlt_sms") {
-      // Honest failure until real TRAI DLT / Supabase Send SMS Hook credentials are provisioned.
+    // Disable legacy SMS OTP completely in staging & production (M-1)
+    if (isHosted || env.OTP_PROVIDER === "dlt_sms") {
       throw new ApiError(
         503,
         "SERVICE_UNAVAILABLE",
-        "Live SMS OTP delivery is not configured yet. Supply Supabase Send SMS Hook + TRAI DLT provider credentials.",
+        "Legacy SMS OTP login is disabled in hosted environments. Use username/email password authentication.",
       );
     }
 
@@ -214,7 +218,7 @@ export function createAuthRouter(options: AuthRouterOptions) {
         provider: "dev_simulator",
         message:
           "Development-only OTP generated (no real SMS sent). Enter the 6-digit code to verify.",
-        ...(isProd ? {} : { devPreviewCode: code }),
+        ...(isHosted ? {} : { devPreviewCode: code }),
       };
 
       return responsePayload;
@@ -244,6 +248,16 @@ export function createAuthRouter(options: AuthRouterOptions) {
     }
 
     const env = loadServerEnv(c.env ?? {});
+    const isHosted = isHostedEnvironment(env);
+
+    // Disable legacy SMS OTP verification completely in staging & production (M-1)
+    if (isHosted || env.OTP_PROVIDER === "dlt_sms") {
+      throw new ApiError(
+        503,
+        "SERVICE_UNAVAILABLE",
+        "Legacy SMS OTP login is disabled in hosted environments. Use username/email password authentication.",
+      );
+    }
     const meta = {
       requestId: c.get("requestId"),
       ipAddress: getClientIp(c.req.raw.headers),
@@ -314,6 +328,16 @@ export function createAuthRouter(options: AuthRouterOptions) {
       if (user.accountStatus !== "active") {
         throw new ApiError(403, "FORBIDDEN", "This account is not active.");
       }
+      // Never allow non-simulator SMS OTP to bypass accountant workstation verification (M-1).
+      // (Hosted environments are already unconditionally blocked with 503 above; local dev_simulator
+      // retains unverified-session RBAC testing while sensitive fee endpoints enforce workstationVerified=true.)
+      if (env.OTP_PROVIDER !== "dev_simulator" && user.roles.includes("accountant") && !workstationVerified) {
+        throw new ApiError(
+          403,
+          "FORBIDDEN",
+          "Accountant authentication requires a verified institutional workstation.",
+        );
+      }
 
       let deviceRegistrationId: string | null = null;
       if (parsed.data.deviceFingerprint) {
@@ -375,8 +399,8 @@ export function createAuthRouter(options: AuthRouterOptions) {
     return okResponse(c, result, 200);
   });
 
-  // POST /api/v1/auth/refresh
-  router.post("/refresh", async (c) => {
+  // POST /api/v1/auth/refresh — rate limited (M-2)
+  router.post("/refresh", refreshLimit, async (c) => {
     let rawBody: unknown;
     try {
       rawBody = await c.req.json();
@@ -478,12 +502,11 @@ export function createAuthRouter(options: AuthRouterOptions) {
     }
 
     const env = loadServerEnv(c.env ?? {});
-    const isProd = env.APP_ENV === "production" || env.NODE_ENV === "production";
-    if (isProd || env.OTP_PROVIDER === "dlt_sms") {
+    if (isHostedEnvironment(env) || env.OTP_PROVIDER === "dlt_sms") {
       throw new ApiError(
         503,
         "SERVICE_UNAVAILABLE",
-        "Automated SMS recovery requires live DLT SMS provider configuration. Contact your institution administrator.",
+        "Legacy SMS recovery is disabled in hosted environments. Use verified email password recovery.",
       );
     }
 

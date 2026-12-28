@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareText,
   Shield,
   ShieldAlert,
   UserCheck,
@@ -43,6 +44,8 @@ function NavIcon({ icon, className }: { icon: AdminNavItem["icon"]; className?: 
       return <UserCheck {...props} />;
     case "accountants":
       return <Wallet {...props} />;
+    case "attendants":
+      return <CalendarCheck2 {...props} />;
     case "fees":
       return <CreditCard {...props} />;
     case "attendance":
@@ -55,6 +58,8 @@ function NavIcon({ icon, className }: { icon: AdminNavItem["icon"]; className?: 
       return <Shield {...props} />;
     case "audit":
       return <ShieldAlert {...props} />;
+    case "feedback":
+      return <MessageSquareText {...props} />;
   }
 }
 

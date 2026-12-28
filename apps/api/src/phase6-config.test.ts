@@ -158,7 +158,7 @@ describe("Phase 6 Stage 7: Fee & Attendance Configuration API (LOCAL/OFFLINE PGl
       await mkUser("TEST_SA", "+919300000001", "super_admin", null, true);
       await mkUser("TEST_PR", "+919300000002", "principal", null);
       await mkUser("TEST_ACCT_N", "+919300000003", "accountant", cols.nursing!);
-      await mkUser("TEST_FAC_N", "+919300000004", "faculty", cols.nursing!);
+      await mkUser("TEST_FAC_N", "+919300000004", "attendant", cols.nursing!);
       const studUid = await mkUser("TEST_STU_N", "+919300000005", "student", cols.nursing!);
 
       const studentId = (

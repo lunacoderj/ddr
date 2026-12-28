@@ -30,7 +30,18 @@ export function createRateLimitMiddleware(
     const provider = options.resolveProvider(c.env ?? {});
     const ip = getClientIp(c.req.raw.headers);
     const key = `${options.keyPrefix}:${ip}`;
-    const result = await provider.check(key, options.limit, options.windowSeconds);
+    let result;
+    try {
+      result = await provider.check(key, options.limit, options.windowSeconds);
+    } catch {
+      // Fail closed when distributed rate limiter (Upstash) is unavailable — never bypass!
+      return errorResponse(
+        c,
+        503,
+        "SERVICE_UNAVAILABLE",
+        "Rate limiting service is temporarily unavailable. Please try again shortly.",
+      );
+    }
 
     c.header("X-RateLimit-Limit", String(options.limit));
     c.header("X-RateLimit-Remaining", String(Math.max(0, result.remaining)));

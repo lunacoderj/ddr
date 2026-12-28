@@ -86,7 +86,7 @@ describe("Phase 6 Stage 3 Academic Management API (LOCAL/OFFLINE PGlite)", () =>
       };
       await mkUser("TEST_SA", "+919600000001", "super_admin", true);
       await mkUser("TEST_PR", "+919600000002", "principal");
-      await mkUser("TEST_FAC", "+919600000003", "faculty");
+      await mkUser("TEST_FAC", "+919600000003", "attendant");
       await mkUser("TEST_ACC", "+919600000004", "accountant");
 
       // 8 & 9: Unauthenticated -> 401; non-super_admin -> 403

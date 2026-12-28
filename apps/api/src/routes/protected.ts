@@ -86,47 +86,24 @@ export function createProtectedRouters(databaseService: DatabaseService) {
     );
   });
 
-  // Faculty: assigned course-teacher + class-teacher responsibilities
-  attendance.get("/faculty/my-classes", requireRoles("faculty"), async (c) => {
-    const user = c.get("authUser");
-    return okResponse(
+  // Faculty is a non-login academic profile ONLY — legacy faculty attendance routes are disabled.
+  attendance.get("/faculty/my-classes", (c) =>
+    errorResponse(
       c,
-      {
-        facultyId: user.faculty?.id ?? null,
-        collegeSlug: user.faculty?.collegeSlug ?? null,
-        courseTeacherAssignments: user.faculty?.courseTeacherAssignments ?? [],
-        classTeacherAssignments: user.faculty?.classTeacherAssignments ?? [],
-      },
-      200,
-    );
-  });
+      403,
+      "FORBIDDEN",
+      "Faculty is a non-login academic profile ONLY. Attendance is managed by college Attendants.",
+    ),
+  );
 
-  // Faculty: scoped attendance records (Course Teacher = assigned course/class; Class Teacher = full section)
-  attendance.get("/faculty/records", requireRoles("faculty"), async (c) => {
-    const sectionId = c.req.query("sectionId")?.trim() ?? "";
-    const courseId = c.req.query("courseId")?.trim() || undefined;
-    if (!UUID_RE.test(sectionId)) {
-      return errorResponse(c, 400, "VALIDATION_ERROR", "Valid sectionId UUID is required.");
-    }
-    if (courseId && !UUID_RE.test(courseId)) {
-      return errorResponse(c, 400, "VALIDATION_ERROR", "courseId must be a valid UUID.");
-    }
-
-    const env = loadServerEnv(c.env ?? {});
-    const user = c.get("authUser");
-    const outcome = await withRepos(databaseService, env, c.env ?? {}, ({ rbacRepo }) =>
-      rbacRepo.getFacultyAttendance(user, { sectionId, courseId }),
-    );
-    if (!outcome.ok) {
-      return errorResponse(
-        c,
-        403,
-        "FORBIDDEN",
-        "You are not assigned to this section or course.",
-      );
-    }
-    return okResponse(c, outcome.data, 200);
-  });
+  attendance.get("/faculty/records", (c) =>
+    errorResponse(
+      c,
+      403,
+      "FORBIDDEN",
+      "Faculty is a non-login academic profile ONLY. Attendance is managed by college Attendants.",
+    ),
+  );
 
   // Principal & Super Admin: 3-college hierarchical attendance drill-down
   attendance.get("/principal/summary", requireRoles("principal", "super_admin"), async (c) => {
@@ -264,30 +241,15 @@ export function createProtectedRouters(databaseService: DatabaseService) {
     return okResponse(c, created, 201);
   });
 
-  // Provision Faculty (Super Admin only)
-  admin.post("/provisioning/faculty", requireRoles("super_admin"), async (c) => {
-    let rawBody: unknown;
-    try {
-      rawBody = await c.req.json();
-    } catch {
-      return errorResponse(c, 400, "VALIDATION_ERROR", "Invalid JSON.");
-    }
-    const parsed = ProvisionFacultySchema.safeParse(rawBody);
-    if (!parsed.success) {
-      return errorResponse(c, 400, "VALIDATION_ERROR", "Invalid faculty provisioning data.", fieldErrors(parsed.error));
-    }
-    const phoneE164 = normalizeIndianPhoneE164(parsed.data.phone)!;
-    const env = loadServerEnv(c.env ?? {});
-    const user = c.get("authUser");
-    const created = await withRepos(databaseService, env, c.env ?? {}, ({ authRepo }) =>
-      authRepo.provisionFaculty(
-        { ...parsed.data, phone: phoneE164 },
-        user,
-        { requestId: c.get("requestId"), ipAddress: getClientIp(c.req.raw.headers) },
-      ),
-    );
-    return okResponse(c, created, 201);
-  });
+  // Provision Faculty login account — DISABLED (Faculty is non-login academic profile ONLY)
+  admin.post("/provisioning/faculty", requireRoles("super_admin"), (c) =>
+    errorResponse(
+      c,
+      403,
+      "FORBIDDEN",
+      "Faculty is a non-login academic profile ONLY. Use /api/v1/admin/faculty for academic profiles.",
+    ),
+  );
 
   // Activate / deactivate / suspend account (Principal blocked from touching Super Admin)
   admin.post("/users/:userId/status", requireRoles("super_admin", "principal"), async (c) => {

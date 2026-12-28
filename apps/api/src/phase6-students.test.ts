@@ -105,7 +105,7 @@ describe("Phase 6 Stage 4 Student Management API (LOCAL/OFFLINE PGlite)", () => 
       };
       await mkUser("TEST_SA", "+919700000001", "super_admin", true);
       await mkUser("TEST_PR", "+919700000002", "principal");
-      await mkUser("TEST_FAC", "+919700000003", "faculty");
+      await mkUser("TEST_FAC", "+919700000003", "attendant");
       await mkUser("TEST_ACC", "+919700000004", "accountant");
 
       // Unauthenticated -> 401

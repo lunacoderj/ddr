@@ -9,11 +9,15 @@ import {
   CalendarRange,
   FileText,
   FolderKanban,
+  GraduationCap,
+  ImageIcon,
   Layers,
   LayoutGrid,
   Library,
   Network,
+  Paperclip,
   Rows3,
+  Stethoscope,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -23,16 +27,21 @@ import { useAdminAuth } from "@/lib/admin-auth-context";
 import { AcademicTabs } from "@/components/academic/AcademicShared";
 
 const MODULES = [
-  { href: "/academic/colleges", title: "Colleges", desc: "Verified metadata & publish status for all three colleges.", icon: Building2 },
+  { href: "/academic/colleges", title: "Colleges", desc: "Full college profile, contacts, logo/cover, publish status & associated hospital.", icon: Building2 },
+  { href: "/academic/images", title: "Galleries & Media", desc: "Upload, categorize, reorder, and feature college & course photographs.", icon: ImageIcon },
+  { href: "/academic/courses", title: "Courses", desc: "Rich course catalog, duration, eligibility, verification & archive workflows.", icon: BookOpen },
+  { href: "/academic/curriculum-years", title: "Curriculum Years", desc: "Per-course academic years (First Year, Second Year, ...) independent of cohorts.", icon: GraduationCap },
+  { href: "/academic/curriculum-semesters", title: "Curriculum Semesters", desc: "Optional semester subdivisions nested inside course curriculum years.", icon: Rows3 },
+  { href: "/academic/subjects", title: "Subjects", desc: "Extended subjects with curriculum link, type, theory/practical/clinical hours & syllabus PDF.", icon: Library },
+  { href: "/academic/training", title: "Training & Internship", desc: "Laboratory, clinical, hospital, field training & internship modules per course.", icon: Stethoscope },
+  { href: "/academic/resources", title: "Subject Resources", desc: "Upload PDFs, images, videos, or external study links mapped to subjects.", icon: Paperclip },
   { href: "/academic/departments", title: "Departments", desc: "Institution-scoped departments with duplicate-name protection.", icon: Network },
   { href: "/academic/programs", title: "Academic Programs", desc: "Degree/diploma programs linked to college & department.", icon: FolderKanban },
-  { href: "/academic/courses", title: "Courses", desc: "Course catalog metadata, duration, intake, and publication.", icon: BookOpen },
-  { href: "/academic/years", title: "Academic Years", desc: "Session timelines with atomic single current-year selection.", icon: CalendarRange },
-  { href: "/academic/semesters", title: "Semesters", desc: "Academic-year & course-scoped semester structure.", icon: Rows3 },
-  { href: "/academic/subjects", title: "Subjects", desc: "Course subjects, semester mapping, credits, and electives.", icon: Library },
+  { href: "/academic/years", title: "Cohort Academic Years", desc: "Calendar cohort session timelines with single current-year selection.", icon: CalendarRange },
+  { href: "/academic/semesters", title: "Cohort Semesters", desc: "Calendar cohort-scoped semester structure.", icon: Rows3 },
   { href: "/academic/classes", title: "Classes", desc: "College, course, academic year, and semester-linked classes.", icon: Layers },
   { href: "/academic/sections", title: "Sections", desc: "Class sections and optional seat capacity configuration.", icon: LayoutGrid },
-  { href: "/academic/syllabus", title: "Syllabus Documents", desc: "Document metadata & storage key references (no binary upload yet).", icon: FileText },
+  { href: "/academic/syllabus", title: "Syllabus Records", desc: "Legacy syllabus document metadata & storage key references.", icon: FileText },
 ] as const;
 
 export default function AcademicHubPage() {

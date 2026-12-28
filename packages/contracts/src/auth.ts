@@ -7,18 +7,19 @@ import {
 } from "./enums.ts";
 
 /**
- * Shared Phase 5 authentication, session, RBAC, attendance-visibility,
+ * Shared Phase 5–10 authentication, session, RBAC, attendance-visibility,
  * fee-visibility, and provisioning contracts.
  *
- * Exact five approved roles only: super_admin, principal, faculty, student, accountant.
+ * Exact five approved login roles ONLY: super_admin, principal, accountant, attendant, student.
+ * Faculty is a non-login academic profile entity ONLY.
  */
 
 export const ROLE_PORTAL_PATHS: Record<UserRole, string> = {
   super_admin: "/portal/super-admin",
   principal: "/portal/principal",
-  faculty: "/portal/faculty",
-  student: "/portal/student",
   accountant: "/portal/accountant",
+  attendant: "/portal/attendant",
+  student: "/portal/student",
 };
 
 /**
@@ -137,6 +138,13 @@ export interface ResolvedAccountantContext {
   workstationId: string | null;
 }
 
+export interface ResolvedAttendantContext {
+  assignmentId: string;
+  collegeId: string;
+  collegeSlug: z.infer<typeof CollegeSlugSchema>;
+  collegeName: string;
+}
+
 export interface AuthSessionUser {
   userId: string;
   fullName: string;
@@ -146,7 +154,11 @@ export interface AuthSessionUser {
   collegeSlugs: Array<z.infer<typeof CollegeSlugSchema>>;
   portalPath: string;
   workstationVerified: boolean;
+  /** Authoritative DB flag — blocks normal protected routes until temporary password is changed. */
+  mustChangePassword?: boolean;
   student: ResolvedStudentContext | null;
+  attendant: ResolvedAttendantContext | null;
+  /** @deprecated Faculty is non-login; kept optional null strictly for legacy read type safety. */
   faculty: ResolvedFacultyContext | null;
   accountant: ResolvedAccountantContext | null;
 }

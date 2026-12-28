@@ -13,9 +13,40 @@ export const collegeSlugEnum = pgEnum("college_slug", [
 export const userRoleEnum = pgEnum("user_role", [
   "super_admin",
   "principal",
-  "faculty",
-  "student",
   "accountant",
+  "attendant",
+  "student",
+]);
+
+export const attendanceModeEnum = pgEnum("attendance_mode", [
+  "flexible",
+  "fixed_deadlines",
+  "custom_deadlines",
+]);
+
+export const attendanceSessionSlotEnum = pgEnum("attendance_session_slot", [
+  "morning",
+  "afternoon",
+]);
+
+export const attendanceSessionStatusEnum = pgEnum("attendance_session_status", [
+  "not_submitted",
+  "draft",
+  "submitted",
+  "locked",
+  "correction_requested",
+  "correction_approved",
+  "correction_rejected",
+  "reopened_for_correction",
+  "locked_after_correction",
+  "attendance_not_given",
+]);
+
+export const attendanceCorrectionStatusEnum = pgEnum("attendance_correction_status", [
+  "pending",
+  "approved",
+  "rejected",
+  "completed",
 ]);
 
 export const accountStatusEnum = pgEnum("account_status", [
@@ -162,4 +193,31 @@ export const bulkImportRowStatusEnum = pgEnum("bulk_import_row_status", [
   "duplicate",
   "imported",
   "failed",
+]);
+
+export const feedbackCategoryEnum = pgEnum("feedback_category", [
+  "login_access",
+  "attendance",
+  "fees_payments",
+  "academic_info",
+  "faculty_issue",
+  "technical_issue",
+  "general_feedback",
+  "suggestion",
+  "other",
+]);
+
+export const feedbackStatusEnum = pgEnum("feedback_status", [
+  "open",
+  "in_progress",
+  "waiting_for_user",
+  "resolved",
+  "closed",
+]);
+
+export const feedbackPriorityEnum = pgEnum("feedback_priority", [
+  "low",
+  "normal",
+  "high",
+  "urgent",
 ]);

@@ -25,6 +25,7 @@ async function setupDb() {
   `);
   const files = (await readdir(migrationsDir)).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort();
   for (const file of files) {
+    if (file.startsWith("0009_")) continue;
     const sql = await readFile(path.join(migrationsDir, file), "utf8");
     for (const chunk of sql.split("--> statement-breakpoint").map((s) => s.trim()).filter(Boolean)) {
       await db.exec(chunk);

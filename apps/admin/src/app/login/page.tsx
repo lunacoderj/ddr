@@ -10,16 +10,12 @@ import { isSuperAdminRole } from "@/lib/navigation";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const { status, isConfigured, publicWebUrl, requestOtp, verifyOtp } = useAdminAuth();
+  const { status, isConfigured, publicWebUrl, loginWithPassword } = useAdminAuth();
 
-  const [phone, setPhone] = useState("");
-  const [challengeId, setChallengeId] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [devPreviewCode, setDevPreviewCode] = useState<string | null>(null);
-  const [cooldownSec, setCooldownSec] = useState(0);
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (status === "authorized") {
@@ -27,38 +23,14 @@ export default function AdminLoginPage() {
     }
   }, [status, router]);
 
-  useEffect(() => {
-    if (cooldownSec <= 0) return;
-    const timer = setInterval(() => setCooldownSec((prev) => Math.max(0, prev - 1)), 1000);
-    return () => clearInterval(timer);
-  }, [cooldownSec]);
-
-  async function handleRequestOtp(e: FormEvent) {
+  async function handleLogin(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    setNotice(null);
     setSubmitting(true);
-    const res = await requestOtp({ loginType: "staff", phone });
-    setSubmitting(false);
-
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
-
-    setChallengeId(res.data.challengeId);
-    setNotice(res.data.message);
-    setDevPreviewCode(res.data.devPreviewCode ?? null);
-    const waitMs = new Date(res.data.resendAvailableAtIso).getTime() - Date.now();
-    setCooldownSec(Math.max(1, Math.ceil(waitMs / 1000)));
-  }
-
-  async function handleVerifyOtp(e: FormEvent) {
-    e.preventDefault();
-    if (!challengeId) return;
-    setError(null);
-    setSubmitting(true);
-    const res = await verifyOtp({ challengeId, code });
+    const res = await loginWithPassword({
+      identifier: identifier.trim(),
+      password,
+    });
     setSubmitting(false);
 
     if (!res.ok) {
@@ -90,7 +62,8 @@ export default function AdminLoginPage() {
             DDR Super Admin Console
           </h1>
           <p className="mt-1.5 text-sm text-on-surface-variant">
-            Authorized platform administration via centralized OTP authentication.
+            Authorized platform administration via Firebase Auth V2 (email or username &amp;
+            password).
           </p>
         </div>
 
@@ -106,7 +79,7 @@ export default function AdminLoginPage() {
               <p className="mt-1 text-xs leading-5 text-on-surface-variant">
                 Configure{" "}
                 <code className="rounded bg-surface-container px-1">NEXT_PUBLIC_API_BASE_URL</code>{" "}
-                to connect to the Phase 5 Hono authentication API. Mock login is disabled.
+                to connect to the Hono Auth V2 API. Mock login is disabled.
               </p>
               <a
                 href={publicWebUrl}
@@ -126,88 +99,48 @@ export default function AdminLoginPage() {
                 </div>
               ) : null}
 
-              {notice ? (
-                <div className="mb-4 rounded-xl border border-outline-variant bg-accent-container px-3.5 py-2.5 text-xs text-on-accent-container">
-                  {notice}
-                  {devPreviewCode ? (
-                    <p className="font-mono-tabular mt-1 font-bold">
-                      DEV ONLY OTP CODE (no real SMS sent): {devPreviewCode}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {!challengeId ? (
-                <form onSubmit={handleRequestOtp} className="space-y-4">
-                  <FormField
-                    id="admin-phone"
-                    label="Registered Mobile Number"
+              <form onSubmit={handleLogin} className="space-y-4">
+                <FormField
+                  id="admin-identifier"
+                  label="Email or Immutable Username"
+                  required
+                  hint="Only active Super Admin accounts mapped server-side are admitted."
+                >
+                  <input
+                    id="admin-identifier"
+                    name="identifier"
+                    type="text"
                     required
-                    hint="Only active Super Admin accounts are admitted."
-                  >
-                    <input
-                      id="admin-phone"
-                      name="phone"
-                      type="tel"
-                      required
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="10-digit Indian mobile number"
-                      className="min-h-[44px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
-                    />
-                  </FormField>
+                    autoComplete="username"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder="Verified email or username"
+                    className="min-h-[44px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
+                  />
+                </FormField>
 
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="min-h-[44px] w-full rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:opacity-60"
-                  >
-                    {submitting ? "Sending OTP..." : "Send Verification Code"}
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleVerifyOtp} className="space-y-4">
-                  <FormField id="admin-otp" label="6-Digit Verification Code" required>
-                    <input
-                      id="admin-otp"
-                      name="code"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      required
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                      placeholder="000000"
-                      className="font-mono-tabular min-h-[44px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-base tracking-widest text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
-                    />
-                  </FormField>
+                <FormField id="admin-password" label="Password" required>
+                  <input
+                    id="admin-password"
+                    name="password"
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="min-h-[44px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-sm text-on-surface focus-visible:outline-2 focus-visible:outline-primary"
+                  />
+                </FormField>
 
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="min-h-[44px] w-full rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:opacity-60"
-                  >
-                    {submitting ? "Verifying..." : "Verify & Open Console"}
-                  </button>
-
-                  <div className="flex items-center justify-between text-xs text-on-surface-variant">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setChallengeId(null);
-                        setCode("");
-                        setError(null);
-                      }}
-                      className="min-h-[44px] underline"
-                    >
-                      Change number
-                    </button>
-                    <span>
-                      {cooldownSec > 0 ? `Resend in ${cooldownSec}s` : "Ready to resend"}
-                    </span>
-                  </div>
-                </form>
-              )}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="min-h-[44px] w-full rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 disabled:opacity-60"
+                >
+                  {submitting ? "Signing in..." : "Sign In to Console"}
+                </button>
+              </form>
             </>
           )}
 
@@ -215,7 +148,7 @@ export default function AdminLoginPage() {
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
             <span>
               Student, Faculty, Principal, and Accountant users should use the main portal login.
-              Every request is verified server-side.
+              Google sign-in, public signup, and mobile SMS OTP are disabled.
             </span>
           </div>
         </section>

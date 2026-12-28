@@ -3,6 +3,7 @@ import {
   CollegeSlugSchema,
   PublicEnquiryCreateSchema,
   PublicEventsQuerySchema,
+  PublicFacultyFilterQuerySchema,
   PublicListQuerySchema,
   type V1HealthData,
 } from "@ddr/contracts";
@@ -183,8 +184,21 @@ export function createPublicRouter(options: PublicRouterOptions) {
     });
   });
 
+  router.get("/public/faculty/filters", async (c) => {
+    const colRaw = c.req.query("collegeSlug")?.trim();
+    const colParsed = colRaw ? CollegeSlugSchema.safeParse(colRaw) : null;
+    if (colParsed && !colParsed.success) {
+      return errorResponse(c, 400, "VALIDATION_ERROR", "Invalid collegeSlug.");
+    }
+    const env = loadServerEnv(c.env ?? {});
+    const optionsData = await withRepository(options.databaseService, env, c.env ?? {}, (repo) =>
+      repo.listPublicFacultyFilterOptions(colParsed?.success ? colParsed.data : undefined),
+    );
+    return okResponse(c, optionsData, 200);
+  });
+
   router.get("/public/faculty", async (c) => {
-    const parsed = PublicListQuerySchema.safeParse(c.req.query());
+    const parsed = PublicFacultyFilterQuerySchema.safeParse(c.req.query());
     if (!parsed.success) {
       return errorResponse(
         c,
