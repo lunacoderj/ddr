@@ -37,6 +37,9 @@ const TAB_ICONS: Record<string, { active: IconName; inactive: IconName }> = {
   colleges: { active: "school", inactive: "school" },
   courses: { active: "menu-book", inactive: "menu-book" },
   notices: { active: "notifications", inactive: "notifications-none" },
+  attendance: { active: "fact-check", inactive: "fact-check" },
+  fees: { active: "account-balance-wallet", inactive: "account-balance-wallet" },
+  notifications: { active: "notifications", inactive: "notifications-none" },
   more: { active: "grid-view", inactive: "grid-view" },
 };
 

@@ -202,6 +202,47 @@ export interface StudentAttendanceSummary {
   subjects: SubjectAttendanceStat[];
 }
 
+export interface StudentFeeAssignmentItem {
+  id: string;
+  grossAmount: string;
+  concessionAmount: string;
+  netAmount: string;
+  status: string;
+}
+
+export interface StudentPaymentRecordItem {
+  id: string;
+  paymentReference: string;
+  amount: string;
+  status: string;
+  mode: string;
+  paidAt: string | null;
+}
+
+export interface StudentReceiptItem {
+  id: string;
+  receiptNumber: string;
+  amount: string;
+  issuedAt: string;
+  isVoided: boolean;
+}
+
+export interface StudentLedgerEntryItem {
+  id: string;
+  entryType: string;
+  amount: string;
+  description: string;
+  occurredAt: string;
+}
+
+export interface StudentFeesResponse {
+  studentId: string;
+  assignments: StudentFeeAssignmentItem[];
+  payments: StudentPaymentRecordItem[];
+  receipts: StudentReceiptItem[];
+  ledger: StudentLedgerEntryItem[];
+}
+
 export interface FacultyStudentAttendanceRow {
   studentId: string;
   admissionNumber: string;

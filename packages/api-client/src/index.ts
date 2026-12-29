@@ -152,6 +152,7 @@ import type {
   SemesterRecord,
   StudentAttendanceSummary,
   StudentDetail,
+  StudentFeesResponse,
   StudentListItem,
   StudentSummary,
   SubjectRecord,
@@ -396,6 +397,9 @@ export function createApiClient(options: ApiClientOptions) {
     /** Phase 5 protected attendance endpoints */
     attendanceStudentMe: () =>
       request<ApiSuccessEnvelope<StudentAttendanceSummary>>("/api/v1/attendance/student/me"),
+    /** Phase 5 protected student fees, payments, receipts, and ledger endpoint */
+    getStudentOwnFees: () =>
+      request<ApiSuccessEnvelope<StudentFeesResponse>>("/api/v1/fees/student/me"),
     attendanceFacultyRecords: (params: { sectionId: string; courseId?: string }) =>
       request<ApiSuccessEnvelope<FacultyAttendanceSummary>>(
         `/api/v1/attendance/faculty/records${toQueryString(params)}`,

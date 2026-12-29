@@ -76,8 +76,17 @@ export default function MobilePortalShellScreen() {
   useEffect(() => {
     if (sessionStatus === "expired") {
       router.replace("/login-info");
+      return;
     }
-  }, [sessionStatus]);
+    if (
+      !isRestoring &&
+      expectedRole === "student" &&
+      user &&
+      user.roles.includes("student")
+    ) {
+      router.replace("/student/home" as never);
+    }
+  }, [sessionStatus, isRestoring, expectedRole, user]);
 
   const loadRoleData = useCallback(async () => {
     const baseUrl = mobileConfig.apiBaseUrl;

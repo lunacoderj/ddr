@@ -52,6 +52,7 @@ function RootNavigator() {
         <Stack.Screen name="(public)" />
         <Stack.Screen name="admissions" options={{ title: "Admission Enquiry" }} />
         <Stack.Screen name="login-info" options={{ title: "Account Login" }} />
+        <Stack.Screen name="student" options={{ title: "Student Portal" }} />
         <Stack.Screen name="portal/[role]" options={{ title: "Portal" }} />
         <Stack.Screen name="college/[slug]" options={{ title: "College" }} />
         <Stack.Screen name="course/[slug]" options={{ title: "Course Details" }} />
