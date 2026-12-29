@@ -85,6 +85,16 @@ export default function MobilePortalShellScreen() {
       user.roles.includes("student")
     ) {
       router.replace("/student/home" as never);
+      return;
+    }
+    if (
+      !isRestoring &&
+      expectedRole === "attendant" &&
+      user &&
+      user.roles.includes("attendant") &&
+      user.attendant
+    ) {
+      router.replace("/attendant/home" as never);
     }
   }, [sessionStatus, isRestoring, expectedRole, user]);
 
