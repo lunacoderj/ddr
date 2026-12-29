@@ -40,6 +40,7 @@ const TAB_ICONS: Record<string, { active: IconName; inactive: IconName }> = {
   attendance: { active: "fact-check", inactive: "fact-check" },
   history: { active: "history", inactive: "history" },
   fees: { active: "account-balance-wallet", inactive: "account-balance-wallet" },
+  finance: { active: "account-balance-wallet", inactive: "account-balance-wallet" },
   notifications: { active: "notifications", inactive: "notifications-none" },
   more: { active: "grid-view", inactive: "grid-view" },
 };

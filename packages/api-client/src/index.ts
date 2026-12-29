@@ -96,6 +96,7 @@ import type {
   ClassRecord,
   ClassTeacherAssignmentDetail,
   CollegeAccountantSlot,
+  CollegeFeeOverview,
   CollegeSlug,
   CommitImportChunkInput,
   ConfigAuditHistoryItem,
@@ -132,6 +133,7 @@ import type {
   LeadershipProvisionAccountantInput,
   LeadershipProvisionPrincipalInput,
   MobileChangeRequestInput,
+  PrincipalAttendanceSummary,
   PrincipalOverview,
   ProcessMobileChangeInput,
   PublicCollege,
@@ -400,6 +402,22 @@ export function createApiClient(options: ApiClientOptions) {
     /** Phase 5 protected student fees, payments, receipts, and ledger endpoint */
     getStudentOwnFees: () =>
       request<ApiSuccessEnvelope<StudentFeesResponse>>("/api/v1/fees/student/me"),
+    /** Phase 5 protected Principal/Super Admin 3-college hierarchical attendance summary */
+    getPrincipalAttendanceSummary: (params?: {
+      collegeSlug?: CollegeSlug;
+      courseId?: string;
+      academicYearId?: string;
+      sectionId?: string;
+      subjectId?: string;
+    }) =>
+      request<ApiSuccessEnvelope<PrincipalAttendanceSummary>>(
+        `/api/v1/attendance/principal/summary${toQueryString(params)}`,
+      ),
+    /** Phase 5 protected Principal/Super Admin/Accountant college fee overview */
+    getCollegeFeeOverview: (collegeSlug: CollegeSlug) =>
+      request<ApiSuccessEnvelope<CollegeFeeOverview>>(
+        `/api/v1/fees/college/${encodeURIComponent(collegeSlug)}/overview`,
+      ),
     attendanceFacultyRecords: (params: { sectionId: string; courseId?: string }) =>
       request<ApiSuccessEnvelope<FacultyAttendanceSummary>>(
         `/api/v1/attendance/faculty/records${toQueryString(params)}`,

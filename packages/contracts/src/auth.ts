@@ -3,6 +3,7 @@ import {
   AccountStatusSchema,
   CollegeSlugSchema,
   UserRoleSchema,
+  type CollegeSlug,
   type UserRole,
 } from "./enums.ts";
 
@@ -263,6 +264,52 @@ export interface FacultyAttendanceSummary {
   courseAveragePct: number | null;
   classOverallAveragePct: number;
   students: FacultyStudentAttendanceRow[];
+}
+
+export interface PrincipalAttendanceCollegeRow {
+  collegeSlug: CollegeSlug;
+  collegeName: string;
+  totalRecords: number;
+  avgAttendancePct: number;
+}
+
+export interface PrincipalAttendanceSectionRow {
+  collegeSlug: CollegeSlug;
+  courseId: string;
+  courseTitle: string;
+  academicYearId: string;
+  sectionId: string;
+  sectionLabel: string;
+  subjectId: string | null;
+  totalRecords: number;
+  avgAttendancePct: number;
+}
+
+export interface PrincipalAttendanceStudentRow {
+  studentId: string;
+  admissionNumber: string;
+  fullName: string;
+  sectionId: string;
+  courseId: string;
+  subjectId: string | null;
+  totalSessions: number;
+  presentEquivalent: number;
+  attendancePct: number;
+}
+
+export interface PrincipalAttendanceSummary {
+  colleges: PrincipalAttendanceCollegeRow[];
+  sections: PrincipalAttendanceSectionRow[];
+  students: PrincipalAttendanceStudentRow[];
+}
+
+export interface CollegeFeeOverview {
+  collegeSlug: CollegeSlug;
+  totalAssignedNet: string;
+  totalCapturedPayments: string;
+  assignmentCount: number;
+  paymentCount: number;
+  receiptCount: number;
 }
 
 // ============================================================================

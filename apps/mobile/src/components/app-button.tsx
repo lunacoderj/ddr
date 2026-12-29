@@ -17,7 +17,7 @@ export function AppButton({
 }: {
   label: string;
   onPress: () => void;
-  variant?: "primary" | "secondary" | "accent" | "heroLight";
+  variant?: "primary" | "secondary" | "accent" | "heroLight" | "destructive";
   icon?: IconName;
   disabled?: boolean;
   loading?: boolean;
@@ -34,12 +34,14 @@ export function AppButton({
         : soft.brandPrimary
       : variant === "accent"
         ? soft.brandBlue
-        : variant === "heroLight"
-          ? "#FFFFFF"
-          : soft.surfacePure;
+        : variant === "destructive"
+          ? theme.colors.error
+          : variant === "heroLight"
+            ? "#FFFFFF"
+            : soft.surfacePure;
 
   const fg =
-    variant === "primary" || variant === "accent"
+    variant === "primary" || variant === "accent" || variant === "destructive"
       ? "#FFFFFF"
       : variant === "heroLight"
         ? soft.brandPrimary

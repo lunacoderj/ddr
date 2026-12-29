@@ -1,16 +1,20 @@
 import type { ReactNode } from "react";
-import { View, type ViewStyle } from "react-native";
+import { Pressable, View, type ViewStyle } from "react-native";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 export function AppCard({
   children,
   tone = "lowest",
   accentColor,
+  onPress,
+  accessibilityLabel,
   style,
 }: {
   children: ReactNode;
   tone?: "lowest" | "low" | "pure" | "inset";
   accentColor?: string;
+  onPress?: () => void;
+  accessibilityLabel?: string;
   style?: ViewStyle;
 }) {
   const { soft, theme } = useAppTheme();
@@ -24,26 +28,23 @@ export function AppCard({
           ? soft.surfacePure
           : soft.surfaceRaised;
 
-  return (
-    <View
-      style={[
-        {
-          backgroundColor,
-          borderRadius: 22,
-          borderCurve: "continuous",
-          borderWidth: 1,
-          borderTopColor: tone === "inset" ? soft.borderSubtle : soft.borderHighlight,
-          borderLeftColor: tone === "inset" ? soft.borderSubtle : soft.borderHighlight,
-          borderRightColor: tone === "inset" ? soft.borderHighlight : soft.borderSubtle,
-          borderBottomColor: tone === "inset" ? soft.borderHighlight : soft.borderSubtle,
-          padding: theme.spacing.gutterMd,
-          gap: theme.spacing.gutterSm,
-          boxShadow: tone === "inset" ? soft.shadowInset : soft.shadowRaised,
-          overflow: "hidden",
-        },
-        style,
-      ]}
-    >
+  const baseStyle: ViewStyle = {
+    backgroundColor,
+    borderRadius: 22,
+    borderCurve: "continuous",
+    borderWidth: 1,
+    borderTopColor: tone === "inset" ? soft.borderSubtle : soft.borderHighlight,
+    borderLeftColor: tone === "inset" ? soft.borderSubtle : soft.borderHighlight,
+    borderRightColor: tone === "inset" ? soft.borderHighlight : soft.borderSubtle,
+    borderBottomColor: tone === "inset" ? soft.borderHighlight : soft.borderSubtle,
+    padding: theme.spacing.gutterMd,
+    gap: theme.spacing.gutterSm,
+    boxShadow: tone === "inset" ? soft.shadowInset : soft.shadowRaised,
+    overflow: "hidden",
+  };
+
+  const inner = (
+    <>
       {accentColor ? (
         <View
           pointerEvents="none"
@@ -58,6 +59,21 @@ export function AppCard({
         />
       ) : null}
       {children}
-    </View>
+    </>
   );
+
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        style={({ pressed }) => [baseStyle, style, pressed ? { opacity: 0.92 } : null]}
+      >
+        {inner}
+      </Pressable>
+    );
+  }
+
+  return <View style={[baseStyle, style]}>{inner}</View>;
 }
