@@ -54,7 +54,7 @@ export function OfflineBanner({
           ...font("bodySemiBold"),
         }}
       >
-        You're offline — showing saved information if available.
+        Cannot reach the campus API right now. Check Wi-Fi or firewall access — public baseline views remain available.
       </Text>
       {onRetry ? (
         <Pressable

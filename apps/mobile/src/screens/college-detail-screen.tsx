@@ -3,12 +3,13 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import { AppButton } from "@/components/app-button";
 import { AppCard } from "@/components/app-card";
 import { CollegeBadge } from "@/components/college-badge";
 import { EmptyState } from "@/components/empty-state";
 import { FadeInView } from "@/components/fade-in-view";
+import { SafeImage } from "@/components/safe-image";
 import { ScreenContainer } from "@/components/screen-container";
 import {
   CurvedHero,
@@ -17,15 +18,10 @@ import {
   SoftThemeToggle,
   type SoftTone,
 } from "@/components/soft-surface";
+import { LoadingSkeleton, StatusBanner } from "@/components/status-states";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { publicApi } from "@/lib/public-api";
-import {
-  getPublicCollegeBySlug,
-  getPublicCourses,
-  getPublicFacilities,
-  getPublicFaculty,
-  getPublicNotices,
-} from "@/lib/public-data";
+import { isSafeExternalUrl, publicApi } from "@/lib/public-api";
+import { getPublicCollegeBySlug } from "@/lib/public-data";
 
 type IconName = ComponentProps<typeof MaterialIcons>["name"];
 
@@ -33,24 +29,9 @@ const COLLEGE_THEME_META: Record<
   CollegeSlug,
   { icon: IconName; tone: SoftTone; heroLight: string; heroDark: string }
 > = {
-  paramedical: {
-    icon: "biotech",
-    tone: "purple",
-    heroLight: "#5B21B6",
-    heroDark: "#311669",
-  },
-  nursing: {
-    icon: "local-hospital",
-    tone: "teal",
-    heroLight: "#0F766E",
-    heroDark: "#0D4A46",
-  },
-  physiotherapy: {
-    icon: "accessibility-new",
-    tone: "blue",
-    heroLight: "#1D4ED8",
-    heroDark: "#173482",
-  },
+  paramedical: { icon: "biotech", tone: "purple", heroLight: "#5B21B6", heroDark: "#311669" },
+  nursing: { icon: "local-hospital", tone: "teal", heroLight: "#0F766E", heroDark: "#0D4A46" },
+  physiotherapy: { icon: "accessibility-new", tone: "blue", heroLight: "#1D4ED8", heroDark: "#173482" },
 };
 
 function isKnownSlug(s: string): s is CollegeSlug {
@@ -58,17 +39,30 @@ function isKnownSlug(s: string): s is CollegeSlug {
 }
 
 export function CollegeDetailScreen({ slug }: { slug: string }) {
-  const { theme, scheme, font } = useAppTheme();
+  const { theme, soft, scheme, font } = useAppTheme();
   const [dyn, setDyn] = useState<PublicDynamicCollegeDetail | null>(null);
+  const [loading, setLoading] = useState(publicApi.isBackendConfigured);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
     async (isRefresh = false) => {
+      if (!publicApi.isBackendConfigured) {
+        setDyn(null);
+        setLoading(false);
+        return;
+      }
       if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
       try {
         const data = await publicApi.fetchDynamicCollegeDetail(slug);
         setDyn(data);
+      } catch {
+        setDyn(null);
+        setError("Live college details could not be loaded right now.");
       } finally {
+        setLoading(false);
         setRefreshing(false);
       }
     },
@@ -84,10 +78,41 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
     else router.replace("/(public)/colleges");
   };
 
+  if (loading) {
+    return (
+      <ScreenContainer
+        fixedHeader={
+          <CurvedHero
+            title="Loading College"
+            subtitle="Fetching published details…"
+            showBack
+            onBack={handleBack}
+            trailing={<SoftThemeToggle onHero />}
+          />
+        }
+      >
+        <LoadingSkeleton count={3} />
+      </ScreenContainer>
+    );
+  }
+
   if (dyn) {
     const slugKey = isKnownSlug(dyn.slug) ? dyn.slug : "paramedical";
     const meta = COLLEGE_THEME_META[slugKey];
     const heroBg = scheme === "dark" ? meta.heroDark : meta.heroLight;
+    const cover = publicApi.resolveMediaUrl(dyn.coverImageUrl);
+    const locationLine = [dyn.address, dyn.city, dyn.district, dyn.state, dyn.pincode]
+      .filter(Boolean)
+      .join(", ");
+    const hasContactOrAffiliation = Boolean(
+      dyn.principalName ||
+        dyn.affiliationText ||
+        dyn.contactNumber ||
+        dyn.email ||
+        dyn.website ||
+        locationLine,
+    );
+
     return (
       <ScreenContainer
         gap={20}
@@ -124,6 +149,8 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
         }
       >
         <FadeInView style={{ gap: 20 }}>
+          {cover ? <SafeImage uri={cover} alt={dyn.name} height={190} /> : null}
+
           <SoftSurface variant="pure" radius={22} style={{ padding: 14 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-around", gap: 8 }}>
               {[
@@ -143,6 +170,50 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
               ))}
             </View>
           </SoftSurface>
+
+          {hasContactOrAffiliation ? (
+            <AppCard tone="pure" style={{ gap: 10 }}>
+              <Text style={{ color: theme.colors.onSurface, fontSize: 16, ...font("displayBold") }}>
+                Affiliation &amp; Contact
+              </Text>
+              {dyn.principalName ? (
+                <Text style={{ color: theme.colors.onSurface, fontSize: 13.5, ...font("bodySemiBold") }}>
+                  Principal: {dyn.principalName}
+                </Text>
+              ) : null}
+              {dyn.affiliationText ? (
+                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, lineHeight: 19, ...font("bodyRegular") }}>
+                  {dyn.affiliationText}
+                </Text>
+              ) : null}
+              {locationLine ? (
+                <Text selectable style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, lineHeight: 19, ...font("bodyRegular") }}>
+                  Address: {locationLine}
+                </Text>
+              ) : null}
+              {dyn.contactNumber ? (
+                <Pressable onPress={() => void Linking.openURL(`tel:${dyn.contactNumber!.replace(/\s+/g, "")}`)} accessibilityRole="button">
+                  <Text style={{ color: soft.brandBlue, fontSize: 13.5, ...font("bodyBold") }}>
+                    Phone: {dyn.contactNumber}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {dyn.email ? (
+                <Pressable onPress={() => void Linking.openURL(`mailto:${dyn.email}`)} accessibilityRole="button">
+                  <Text style={{ color: soft.brandBlue, fontSize: 13.5, ...font("bodyBold") }}>
+                    Email: {dyn.email}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {dyn.website && isSafeExternalUrl(dyn.website) ? (
+                <Pressable onPress={() => void Linking.openURL(dyn.website!)} accessibilityRole="button">
+                  <Text style={{ color: soft.brandBlue, fontSize: 13.5, ...font("bodyBold") }}>
+                    Visit Website →
+                  </Text>
+                </Pressable>
+              ) : null}
+            </AppCard>
+          ) : null}
 
           {dyn.associatedHospitalName ? (
             <AppCard tone="pure" accentColor={heroBg} style={{ gap: 6 }}>
@@ -169,7 +240,7 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
                 icon="menu-book"
                 tone={meta.tone}
                 title="Information will be updated soon."
-                description={`Official course titles, durations, intake capacities, and eligibility criteria for ${dyn.name} are awaiting publication.`}
+                description={`Official course titles, durations, and eligibility criteria for ${dyn.name} are awaiting publication.`}
               />
             ) : (
               dyn.courses.map((course) => (
@@ -206,6 +277,60 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
               ))
             )}
           </View>
+
+          {dyn.departments.length > 0 ? (
+            <View style={{ gap: 10 }}>
+              <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
+                Departments
+              </Text>
+              {dyn.departments.map((d) => (
+                <AppCard key={d.id} tone="pure" style={{ gap: 4 }}>
+                  <Text style={{ color: theme.colors.onSurface, fontSize: 14.5, ...font("displayBold") }}>
+                    {d.name} ({d.code})
+                  </Text>
+                  {d.description ? (
+                    <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyRegular") }}>
+                      {d.description}
+                    </Text>
+                  ) : null}
+                </AppCard>
+              ))}
+            </View>
+          ) : null}
+
+          {dyn.images.length > 0 ? (
+            <View style={{ gap: 10 }}>
+              <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
+                Campus &amp; Facility Gallery
+              </Text>
+              {dyn.images.map((img) => {
+                const src = publicApi.resolveMediaUrl(img.imageUrl);
+                return (
+                  <AppCard key={img.id} tone="pure" style={{ gap: 8 }}>
+                    {src ? <SafeImage uri={src} alt={img.altText ?? img.imageTitle} height={190} /> : null}
+                    <Text style={{ color: theme.colors.primary, fontSize: 11.5, textTransform: "capitalize", ...font("bodyBold") }}>
+                      {img.imageCategory.replace(/_/g, " ")}
+                    </Text>
+                    <Text style={{ color: theme.colors.onSurface, fontSize: 15, ...font("displayBold") }}>
+                      {img.imageTitle}
+                    </Text>
+                    {img.imageDescription ? (
+                      <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, ...font("bodyRegular") }}>
+                        {img.imageDescription}
+                      </Text>
+                    ) : null}
+                  </AppCard>
+                );
+              })}
+            </View>
+          ) : null}
+
+          <AppButton
+            label="Browse Faculty Directory"
+            variant="secondary"
+            icon="people-outline"
+            onPress={() => router.push("/info/faculty")}
+          />
         </FadeInView>
       </ScreenContainer>
     );
@@ -215,7 +340,7 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
   if (!college) {
     return (
       <ScreenContainer
-        hero={
+        fixedHeader={
           <CurvedHero
             title="College Not Found"
             subtitle="The requested college page does not exist or is not published."
@@ -225,6 +350,7 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
           />
         }
       >
+        {error ? <StatusBanner tone="warning" icon="cloud-off" text={error} /> : null}
         <EmptyState
           icon="error-outline"
           tone="coral"
@@ -239,14 +365,12 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
 
   const meta = COLLEGE_THEME_META[college.slug];
   const heroBg = scheme === "dark" ? meta.heroDark : meta.heroLight;
-  const courses = getPublicCourses(college.slug);
-  const faculty = getPublicFaculty(college.slug);
-  const facilities = getPublicFacilities(college.slug);
-  const notices = getPublicNotices(college.slug);
 
   return (
     <ScreenContainer
       gap={20}
+      refreshing={refreshing}
+      onRefresh={() => void load(true)}
       hero={
         <CurvedHero
           title={college.name}
@@ -276,59 +400,14 @@ export function CollegeDetailScreen({ slug }: { slug: string }) {
         </CurvedHero>
       }
     >
-      <FadeInView style={{ gap: 20 }}>
-        <View style={{ gap: 10 }}>
-          <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
-            Courses Offered
-          </Text>
-          {courses.length === 0 ? (
-            <EmptyState
-              icon="menu-book"
-              tone={meta.tone}
-              title="Information will be updated soon."
-              description={`Official course titles, durations, intake capacities, and eligibility criteria for ${college.name} are awaiting publication.`}
-            />
-          ) : null}
-        </View>
-        <View style={{ gap: 10 }}>
-          <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
-            Faculty Directory
-          </Text>
-          {faculty.length === 0 ? (
-            <EmptyState
-              icon="people-outline"
-              tone="blue"
-              title="Information will be updated soon."
-              description={`Approved faculty profiles for ${college.name} will appear here once verified.`}
-            />
-          ) : null}
-        </View>
-        <View style={{ gap: 10 }}>
-          <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
-            Infrastructure & Facilities
-          </Text>
-          {facilities.length === 0 ? (
-            <EmptyState
-              icon="domain"
-              tone="teal"
-              title="Information will be updated soon."
-              description="Verified laboratory and facility details will be listed here once provided by the institution."
-            />
-          ) : null}
-        </View>
-        <View style={{ gap: 10 }}>
-          <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
-            Notices & Circulars
-          </Text>
-          {notices.length === 0 ? (
-            <EmptyState
-              icon="notifications-none"
-              tone="gold"
-              title="Information will be updated soon."
-              description={`Official circulars and announcements for ${college.name} will appear here.`}
-            />
-          ) : null}
-        </View>
+      <FadeInView style={{ gap: 16 }}>
+        {error ? <StatusBanner tone="warning" icon="cloud-off" text={error} /> : null}
+        <EmptyState
+          icon="menu-book"
+          tone={meta.tone}
+          title="Information will be updated soon."
+          description={`Live courses, galleries, faculty counts, and contact details for ${college.name} will load here once connected and published.`}
+        />
       </FadeInView>
     </ScreenContainer>
   );

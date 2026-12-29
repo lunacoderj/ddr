@@ -12,6 +12,7 @@ import {
   type PublicDynamicCourseSummary,
   type PublicEvent,
   type PublicFacility,
+  type PublicFacultyFilterQuery,
   type PublicFacultyMember,
   type PublicGalleryItem,
   type PublicNotice,
@@ -30,15 +31,21 @@ import {
 } from "./public-data.ts";
 
 /**
- * Clean public API integration layer for `@ddr/mobile`.
+ * Shared public API integration layer for `@ddr/mobile`.
+ * Reuses `@ddr/api-client` and `@ddr/contracts` — zero duplicated HTTP logic
+ * and zero fabricated mock responses when the backend is configured.
  *
- * Phase 3 operates without a live backend connection by default:
- * - Reads return strictly verified baseline data and honest empty lists.
- * - Enquiry submissions validate via shared Zod schema and explicitly report
- *   `persisted: false` (development-only; never claims permanent storage).
- * - In Phase 4+, setting `EXPO_PUBLIC_API_BASE_URL` routes calls through
- *   `@ddr/api-client` with zero screen rewrites.
+ * Known backend gaps (explicitly NOT invented):
+ * - No `GET /api/v1/public/facilities` route exists yet.
+ * - No `GET /api/v1/public/gallery` route exists yet (college & course galleries
+ *   are returned by `/api/v1/public/academic/colleges/:slug` and `/courses/:slug`).
  */
+
+export interface FacultyFilterOptions {
+  courses: Array<{ id: string; title: string; collegeSlug: CollegeSlug }>;
+  academicYears: Array<{ id: string; label: string }>;
+  subjects: Array<{ id: string; title: string; code: string; courseId: string }>;
+}
 
 export type EnquirySubmissionResult =
   | {
@@ -57,7 +64,10 @@ export type EnquirySubmissionResult =
 
 function createClient(config: MobileConfig) {
   if (!config.apiBaseUrl) return null;
-  return createApiClient({ baseUrl: config.apiBaseUrl });
+  return createApiClient({
+    baseUrl: config.apiBaseUrl,
+    timeoutMs: config.apiTimeoutMs,
+  });
 }
 
 function getFieldErrors(error: { issues: Array<{ path: (string | number)[]; message: string }> }) {
@@ -72,6 +82,36 @@ function getFieldErrors(error: { issues: Array<{ path: (string | number)[]; mess
 function generateDevReferenceId(): string {
   const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
   return `DEV-MOB-${rand}`;
+}
+
+/**
+ * Resolves relative `/api/v1/...` media paths against the configured API base URL
+ * and rejects unsafe URL schemes (`javascript:`, `data:`, `file:`, etc.).
+ */
+export function resolveMediaUrl(
+  url: string | null | undefined,
+  apiBaseUrl: string | null = mobileConfig.apiBaseUrl,
+): string | null {
+  const trimmed = url?.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    if (!apiBaseUrl) return null;
+    const base = apiBaseUrl.replace(/\/+$/, "");
+    return `${base}${trimmed}`;
+  }
+  return null;
+}
+
+/**
+ * Validates that a URL is safe to open externally via `Linking.openURL`.
+ */
+export function isSafeExternalUrl(url: string | null | undefined): boolean {
+  const trimmed = url?.trim();
+  if (!trimmed) return false;
+  return trimmed.startsWith("https://") || trimmed.startsWith("http://");
 }
 
 export function extractApiErrorMessage(err: unknown): string {
@@ -90,39 +130,100 @@ export function createPublicApi(config: MobileConfig = mobileConfig) {
   return {
     isBackendConfigured: config.isBackendConfigured,
     isDevelopment: config.isDevelopment,
+    apiBaseUrl: config.apiBaseUrl,
+
+    resolveMediaUrl: (url: string | null | undefined) => resolveMediaUrl(url, config.apiBaseUrl),
 
     async fetchColleges(): Promise<PublicCollege[]> {
-      return getPublicColleges();
+      if (!client) return getPublicColleges();
+      const res = await client.publicColleges();
+      return res.data;
     },
 
     async fetchCollegeBySlug(slug: string): Promise<PublicCollege | null> {
-      return getPublicCollegeBySlug(slug);
+      if (!client) return getPublicCollegeBySlug(slug);
+      const res = await client.publicCollegeBySlug(slug);
+      return res.data;
     },
 
     async fetchCourses(collegeSlug?: CollegeSlug): Promise<PublicCourse[]> {
-      return getPublicCourses(collegeSlug);
+      if (!client) return getPublicCourses(collegeSlug);
+      const res = await client.publicCourses({ collegeSlug });
+      return res.data;
     },
 
     async fetchCourseBySlug(slug: string): Promise<PublicCourse | null> {
-      return getPublicCourseBySlug(slug);
+      if (!client) return getPublicCourseBySlug(slug);
+      const res = await client.publicCourseBySlug(slug);
+      return res.data;
     },
 
-    async fetchFaculty(collegeSlug?: CollegeSlug): Promise<PublicFacultyMember[]> {
-      return getPublicFaculty(collegeSlug);
+    async fetchFaculty(
+      params?: Partial<PublicFacultyFilterQuery>,
+    ): Promise<PublicFacultyMember[]> {
+      if (!client) return getPublicFaculty(params?.collegeSlug);
+      const res = await client.publicFaculty({
+        collegeSlug: params?.collegeSlug,
+        courseId: params?.courseId,
+        academicYearId: params?.academicYearId,
+        subjectId: params?.subjectId,
+        search: params?.search?.trim() || undefined,
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 50,
+      });
+      return res.data;
     },
 
+    async fetchFacultyFilterOptions(
+      collegeSlug?: CollegeSlug,
+    ): Promise<FacultyFilterOptions> {
+      if (!client) {
+        return { courses: [], academicYears: [], subjects: [] };
+      }
+      const res = await client.publicFacultyFilterOptions(collegeSlug);
+      return res.data;
+    },
+
+    /** No public facilities API endpoint exists yet in `apps/api/src/routes/public.ts`. */
     async fetchFacilities(collegeSlug?: CollegeSlug): Promise<PublicFacility[]> {
       return getPublicFacilities(collegeSlug);
     },
 
-    async fetchNotices(collegeSlug?: CollegeSlug): Promise<PublicNotice[]> {
-      return getPublicNotices(collegeSlug);
+    async fetchNotices(params?: {
+      collegeSlug?: CollegeSlug;
+      search?: string;
+      page?: number;
+      limit?: number;
+    }): Promise<PublicNotice[]> {
+      if (!client) return getPublicNotices(params?.collegeSlug);
+      const res = await client.publicNotices({
+        collegeSlug: params?.collegeSlug,
+        search: params?.search?.trim() || undefined,
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 50,
+      });
+      return res.data;
     },
 
-    async fetchEvents(collegeSlug?: CollegeSlug): Promise<PublicEvent[]> {
-      return getPublicEvents(collegeSlug);
+    async fetchEvents(params?: {
+      collegeSlug?: CollegeSlug;
+      kind?: "all" | "event" | "achievement";
+      search?: string;
+      page?: number;
+      limit?: number;
+    }): Promise<PublicEvent[]> {
+      if (!client) return getPublicEvents(params?.collegeSlug);
+      const res = await client.publicEvents({
+        collegeSlug: params?.collegeSlug,
+        kind: params?.kind,
+        search: params?.search?.trim() || undefined,
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 50,
+      });
+      return res.data;
     },
 
+    /** No standalone public gallery endpoint exists yet; use dynamic college/course details. */
     async fetchGallery(collegeSlug?: CollegeSlug): Promise<PublicGalleryItem[]> {
       return getPublicGallery(collegeSlug);
     },
@@ -130,12 +231,8 @@ export function createPublicApi(config: MobileConfig = mobileConfig) {
     // Dynamic Academic Content Management (Migration 0010)
     async fetchDynamicColleges(): Promise<PublicDynamicCollegeSummary[] | null> {
       if (!client) return null;
-      try {
-        const res = await client.listPublicDynamicColleges();
-        return res.data;
-      } catch {
-        return null;
-      }
+      const res = await client.listPublicDynamicColleges();
+      return res.data;
     },
 
     async fetchDynamicCollegeDetail(slug: string): Promise<PublicDynamicCollegeDetail | null> {
@@ -143,19 +240,16 @@ export function createPublicApi(config: MobileConfig = mobileConfig) {
       try {
         const res = await client.getPublicDynamicCollegeDetail(slug);
         return res.data;
-      } catch {
-        return null;
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status === 404) return null;
+        throw err;
       }
     },
 
     async fetchDynamicCourses(collegeSlug?: string): Promise<PublicDynamicCourseSummary[] | null> {
       if (!client) return null;
-      try {
-        const res = await client.listPublicDynamicCourses(collegeSlug);
-        return res.data;
-      } catch {
-        return null;
-      }
+      const res = await client.listPublicDynamicCourses(collegeSlug);
+      return res.data;
     },
 
     async fetchDynamicCourseDetail(slug: string): Promise<PublicDynamicCourseDetail | null> {
@@ -163,8 +257,9 @@ export function createPublicApi(config: MobileConfig = mobileConfig) {
       try {
         const res = await client.getPublicDynamicCourseDetail(slug);
         return res.data;
-      } catch {
-        return null;
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status === 404) return null;
+        throw err;
       }
     },
 

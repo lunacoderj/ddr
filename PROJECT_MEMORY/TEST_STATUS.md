@@ -1,6 +1,14 @@
 # Test Status
 
-## Last Test Run (Dynamic Academic Management — Migration 0010, LOCAL/OFFLINE PGlite)
+## Last Test Run (Android Phase 2 — Dynamic Public Experience)
+- **Date**: 2026-12-29 14:25 IST (`08:55 UTC`)
+- **Result**: **PASS**
+  - `pnpm --filter @ddr/mobile typecheck`: **`0` (PASS)**
+  - `pnpm --filter @ddr/mobile test`: **`9/9` PASS** (`2/2` suites — incl. `resolveMediaUrl`/`isSafeExternalUrl`, live `notices`/`events`/`faculty`/`faculty/filters` fetching, honest `503` propagation, enquiry failure handling)
+  - Expo Metro dev server started with `--clear`.
+- **Live Services Modified?** NO (zero commits/pushes/deploys/migrations).
+
+## Previous Test Run (Dynamic Academic Management — Migration 0010, LOCAL/OFFLINE PGlite)
 - **Date**: 2026-12-28 21:05 IST (`15:35 UTC`)
 - **Result**: **PASS**
   - `pnpm -r typecheck`: **`10/10` PASS** (`design-tokens`, `utils`, `contracts`, `api-client`, `db`, `api`, `admin`, `web`, `mobile`)

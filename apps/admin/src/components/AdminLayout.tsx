@@ -120,9 +120,9 @@ export function AdminSidebar({
 
   return (
     <>
-      {/* Desktop Collapsible Sidebar */}
+      {/* Desktop Collapsible Sidebar (sticky full-viewport height) */}
       <aside
-        className={`hidden shrink-0 flex-col border-r border-outline-variant/80 bg-surface-container-lowest transition-[width] duration-150 lg:flex ${
+        className={`hidden shrink-0 flex-col border-r border-outline-variant/80 bg-surface-container-lowest transition-[width] duration-150 lg:sticky lg:top-0 lg:flex lg:h-dvh ${
           collapsed ? "w-[76px]" : "w-[288px]"
         }`}
       >
@@ -229,7 +229,7 @@ export function AdminHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
   }
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-outline-variant/80 bg-surface-container-lowest/95 px-4 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-outline-variant/80 bg-surface-container-lowest/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-surface-container-lowest/85 sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"

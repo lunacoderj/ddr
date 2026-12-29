@@ -2,10 +2,11 @@ import {
   COLLEGE_LABELS,
   COLLEGE_SLUGS,
   type CollegeSlug,
+  type PublicDynamicCourseSummary,
 } from "@ddr/contracts";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { AppButton } from "@/components/app-button";
 import { AppCard } from "@/components/app-card";
@@ -17,7 +18,6 @@ import { StatusBanner } from "@/components/status-states";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useResponsive } from "@/hooks/use-responsive";
 import { publicApi } from "@/lib/public-api";
-import { getPublicCourses } from "@/lib/public-data";
 
 export function AdmissionsScreen({
   defaultCollege,
@@ -50,7 +50,31 @@ export function AdmissionsScreen({
     persisted: boolean;
   } | null>(null);
 
-  const verifiedCourses = getPublicCourses(collegeSlug);
+  const [verifiedCourses, setVerifiedCourses] = useState<PublicDynamicCourseSummary[]>([]);
+  const [coursesLoading, setCoursesLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!publicApi.isBackendConfigured) {
+      setVerifiedCourses([]);
+      return;
+    }
+    setCoursesLoading(true);
+    publicApi
+      .fetchDynamicCourses(collegeSlug)
+      .then((list) => {
+        if (active) setVerifiedCourses(list ?? []);
+      })
+      .catch(() => {
+        if (active) setVerifiedCourses([]);
+      })
+      .finally(() => {
+        if (active) setCoursesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [collegeSlug]);
 
   const handleBack = () => {
     if (router.canGoBack()) router.back();
@@ -254,7 +278,11 @@ export function AdmissionsScreen({
                 accessibilityLabel="Course or program interest"
                 style={inputStyle(Boolean(fieldErrors.programInterest))}
               />
-              {verifiedCourses.length > 0 ? (
+              {coursesLoading ? (
+                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, ...font("bodyMedium") }}>
+                  Loading published courses…
+                </Text>
+              ) : verifiedCourses.length > 0 ? (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
                   {verifiedCourses.map((c) => (
                     <Pressable

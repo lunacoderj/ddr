@@ -5,6 +5,76 @@ This file is append-only — do not rewrite or remove previous entries.
 
 ---
 
+## 2026-12-29 14:38
+
+### Task
+GitHub Cross-Device Synchronization & Workflow Setup (`origin/main`).
+
+### Result
+Created `docs/GITHUB_CROSS_DEVICE_WORKFLOW.md` documenting PC↔Mobile Antigravity sync rules, conflict prevention, and local secret hygiene. Verified `SCANNED=18 SECRET_HITS=0`, `.gitignore` protection for all local env/credential files, `origin/main` fast-forward alignment (`f0fe48a` → `e9abfba` + Android Phase 2), and passed all 4 requested checks (`@ddr/mobile` typecheck + `9/9`, `@ddr/admin` typecheck + `3/3`).
+
+---
+
+## 2026-12-29 14:25
+
+### Task
+DDR Android — Phase 2: Complete Dynamic Public Mobile Experience (zero fake data, zero invented endpoints, zero backend/cloud changes, zero commits/pushes/deploys).
+
+### Result
+Wired the remaining public mobile screens (`Home`, `Notices`, `Faculty Directory`, `Events & Achievements`, `Admissions` course picker) to existing `@ddr/api-client` endpoints (`notices`, `events`, `faculty`, `faculty/filters`, `public/academic/*`), completed `college-detail-screen.tsx` (cover + full gallery, contact/affiliation/address/principal, associated hospital, departments) and `course-detail-screen.tsx` (cover + syllabus PDF download, overview/admission/career, nested curriculum years → semesters → subjects with hours/syllabus/resources, full training & internship details, lab gallery), added `resolveMediaUrl()` and `isSafeExternalUrl()` with strict scheme filtering, honestly documented missing `GET /api/v1/public/facilities` and standalone `/gallery` endpoints, added API integration/error-handling unit tests, and started Expo Metro with cache cleared.
+
+### Files Created
+- `docs/ANDROID_PUBLIC_EXPERIENCE_COMPLETION.md`
+
+### Files Modified
+- `apps/mobile/src/lib/public-api.ts`
+- `apps/mobile/src/lib/public-data.test.ts`
+- `apps/mobile/src/screens/home-screen.tsx`
+- `apps/mobile/src/screens/notices-screen.tsx`
+- `apps/mobile/src/screens/colleges-screen.tsx`
+- `apps/mobile/src/screens/college-detail-screen.tsx`
+- `apps/mobile/src/screens/course-detail-screen.tsx`
+- `apps/mobile/src/screens/directory-screen.tsx`
+- `apps/mobile/src/screens/admissions-screen.tsx`
+- `PROJECT_MEMORY/CHANGELOG.md`
+- `PROJECT_MEMORY/TEST_STATUS.md`
+
+### Verification
+- `@ddr/mobile typecheck`: **PASS (`0`)**
+- `@ddr/mobile test`: **PASS (`9/9` tests, `2/2` suites)**
+- Expo Metro dev server started (`--clear`).
+
+---
+
+## 2026-12-29 13:16
+
+### Task
+Expo Go UI Testing, Fixed Super Admin Navigation & Mobile Layout Polish (zero commits/pushes/deploys, zero fake auth/data, zero credential changes).
+
+### Result
+Pinned the Super Admin navigation bar in both `apps/admin` (desktop sidebar `lg:sticky lg:top-0 lg:h-dvh`, top header `sticky top-0 z-40 shrink-0`) and `apps/mobile` (added optional `fixedHeader` prop on `ScreenContainer` rendered outside `ScrollView`, wired onto `portal/[role].tsx` and `login-info-screen.tsx`). Added `keyboardShouldPersistTaps="handled"` to `login-info-screen.tsx`, updated `OfflineBanner` messaging for unreachable API/Wi-Fi/firewall states, removed duplicate `syncError` text inside `portal/[role].tsx`, added `SoftThemeToggle` on restricted role screen, and corrected stale copy in `more-screen.tsx` (Faculty is non-login; removed `"Phase 5+"` and `"Development-only"` subtitles).
+
+### Files Created
+- `docs/ANDROID_COMPLETION_AUDIT.md` *(created earlier in audit run)*
+
+### Files Modified
+- `apps/admin/src/components/AdminLayout.tsx`
+- `apps/mobile/src/components/screen-container.tsx`
+- `apps/mobile/src/components/status-states.tsx`
+- `apps/mobile/src/app/portal/[role].tsx`
+- `apps/mobile/src/screens/login-info-screen.tsx`
+- `apps/mobile/src/screens/more-screen.tsx`
+- `PROJECT_MEMORY/CHANGELOG.md`
+
+### Verification
+- `@ddr/mobile typecheck`: PASS (`0`)
+- `@ddr/mobile test`: PASS (`7/7`)
+- `@ddr/admin typecheck`: PASS (`0`)
+- `@ddr/admin test`: PASS (`3/3`)
+- Expo Metro server verified running on port `8081` (`PID 16328`, `packager-status:running`).
+
+---
+
 ## 2026-12-28 21:05
 
 ### Task

@@ -14,6 +14,7 @@ import { AppButton } from "@/components/app-button";
 import { AppCard } from "@/components/app-card";
 import { ScreenContainer } from "@/components/screen-container";
 import { CurvedHero, SoftIconWell, SoftThemeToggle } from "@/components/soft-surface";
+import { StatusBanner } from "@/components/status-states";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -98,7 +99,7 @@ export default function MobilePortalShellScreen() {
     return (
       <ScreenContainer
         gap={16}
-        hero={
+        fixedHeader={
           <CurvedHero
             title="Sign In Required"
             subtitle="Please authenticate to access your institutional portal."
@@ -127,12 +128,13 @@ export default function MobilePortalShellScreen() {
     return (
       <ScreenContainer
         gap={16}
-        hero={
+        fixedHeader={
           <CurvedHero
             title="Access Restricted"
             subtitle="Your account role cannot open this portal."
             showBack
             onBack={() => router.replace("/(public)/home")}
+            trailing={<SoftThemeToggle onHero />}
           />
         }
       >
@@ -153,7 +155,7 @@ export default function MobilePortalShellScreen() {
   return (
     <ScreenContainer
       gap={16}
-      hero={
+      fixedHeader={
         <CurvedHero
           title={ROLE_LABELS[expectedRole]}
           subtitle={`Welcome, ${user.fullName}`}
@@ -163,6 +165,13 @@ export default function MobilePortalShellScreen() {
         />
       }
     >
+      {syncError ? (
+        <StatusBanner
+          tone="warning"
+          icon="wifi-off"
+          text={`Live backend sync unavailable: ${syncError}. Check Wi-Fi/firewall or API availability and tap Refresh Live Status.`}
+        />
+      ) : null}
       <AppCard tone="pure" style={{ padding: 20, gap: 12 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <SoftIconWell icon="verified-user" tone="teal" size={46} radius={16} filled />
@@ -183,11 +192,6 @@ export default function MobilePortalShellScreen() {
               ? "All 3 Colleges"
               : "Platform-wide / Pending assignment"}
         </Text>
-        {syncError ? (
-          <Text style={{ color: theme.colors.error, fontSize: 12.5, ...font("bodyMedium") }}>
-            {syncError}
-          </Text>
-        ) : null}
       </AppCard>
 
       {expectedRole === "student" ? (

@@ -7,8 +7,8 @@ import type {
 } from "@ddr/contracts";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { AppButton } from "@/components/app-button";
 import { AppCard } from "@/components/app-card";
 import { CollegeBadge } from "@/components/college-badge";
@@ -24,14 +24,14 @@ import {
   SoftThemeToggle,
   type SoftTone,
 } from "@/components/soft-surface";
+import { ErrorState, LoadingSkeleton, StatusBanner } from "@/components/status-states";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useResponsive } from "@/hooks/use-responsive";
+import { publicApi, type FacultyFilterOptions } from "@/lib/public-api";
 import {
   INSTITUTIONAL_PROFILE,
   getPublicColleges,
-  getPublicEvents,
   getPublicFacilities,
-  getPublicFaculty,
   getPublicGallery,
 } from "@/lib/public-data";
 import { CoursesScreen } from "./courses-screen";
@@ -79,7 +79,7 @@ const TOPICS: Record<
   },
   faculty: {
     title: "Faculty Directory",
-    summary: "Approved public faculty directory across all three constituent colleges.",
+    summary: "Public academic faculty profiles across all three constituent colleges (non-login).",
     emptyTitle: "Information will be updated soon.",
     emptyDesc: "Only verified, approved faculty profiles will be displayed here.",
     icon: "people-outline",
@@ -88,9 +88,9 @@ const TOPICS: Record<
   facilities: {
     title: "Facilities",
     summary: "Verified classrooms, laboratories, clinical spaces, and campus amenities.",
-    emptyTitle: "Information will be updated soon.",
+    emptyTitle: "Facilities directory not yet available via API",
     emptyDesc:
-      "No unverified lab, hostel, or equipment claims are displayed until verified by the institution.",
+      "No public facilities API endpoint is active yet. Verified facility and laboratory listings will appear here once published and connected.",
     icon: "domain",
     tone: "teal",
   },
@@ -105,9 +105,9 @@ const TOPICS: Record<
   gallery: {
     title: "Gallery",
     summary: "Owner-supplied, consented campus photographs.",
-    emptyTitle: "Information will be updated soon.",
+    emptyTitle: "Gallery available inside College & Course pages",
     emptyDesc:
-      "Approved campus photographs will appear here once supplied by the institution.",
+      "A standalone public gallery API is not available yet. Open any College or Course page to view its published photographs.",
     icon: "photo-library",
     tone: "coral",
   },
@@ -116,7 +116,7 @@ const TOPICS: Record<
     summary: "Official campus address, phone numbers, email, and office hours.",
     emptyTitle: "Information will be updated soon.",
     emptyDesc:
-      "No placeholder addresses, phone numbers, or emails are shown. Verified details will appear once supplied.",
+      "Open a constituent college page for college-specific contact details once published.",
     icon: "location-on",
     tone: "blue",
   },
@@ -125,7 +125,7 @@ const TOPICS: Record<
     summary: "How DDR Group of Institutions handles public and portal data.",
     emptyTitle: "Information will be updated soon.",
     emptyDesc:
-      "Public browsing requires no login. In Phase 3 development mode, admission enquiry validation runs locally without permanently storing records.",
+      "Public browsing requires no login. Authenticated sessions strictly respect role- and college-based privacy boundaries.",
     icon: "privacy-tip",
     tone: "teal",
   },
@@ -143,7 +143,7 @@ const TOPICS: Record<
     summary: "Fee schedules, installment rules, receipts, and refund policies.",
     emptyTitle: "Information will be updated soon.",
     emptyDesc:
-      "Online fee payments are not active in the public app. Verified fee workflows belong to later authenticated portal phases.",
+      "Online fee payments are not active in the public app. Verified fee workflows belong to authenticated student and accountant portals.",
     icon: "receipt-long",
     tone: "gold",
   },
@@ -153,43 +153,214 @@ export function getTopicTitle(topic: string): string {
   return TOPICS[topic]?.title ?? "Information";
 }
 
+function formatDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function FilterChip({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { theme, soft, font } = useAppTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={{
+        minHeight: 40,
+        paddingHorizontal: 13,
+        borderRadius: theme.radii.full,
+        backgroundColor: active ? soft.brandViolet : soft.surfaceInset,
+        borderWidth: 1,
+        borderColor: active ? "rgba(255,255,255,0.22)" : soft.borderSubtle,
+        justifyContent: "center",
+      }}
+    >
+      <Text
+        style={{
+          color: active ? "#FFFFFF" : theme.colors.onSurface,
+          fontSize: 12,
+          ...font("bodyBold"),
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 function FacultyView({ emptyDesc }: { emptyDesc: string }) {
   const { theme, font } = useAppTheme();
   const { isTablet } = useResponsive();
   const [selected, setSelected] = useState<CollegeSlug | "all">("all");
+  const [courseId, setCourseId] = useState<string>("");
+  const [academicYearId, setAcademicYearId] = useState<string>("");
+  const [subjectId, setSubjectId] = useState<string>("");
   const [query, setQuery] = useState("");
-  const faculty: PublicFacultyMember[] = getPublicFaculty();
+  const [filters, setFilters] = useState<FacultyFilterOptions>({
+    courses: [],
+    academicYears: [],
+    subjects: [],
+  });
+  const [faculty, setFaculty] = useState<PublicFacultyMember[]>([]);
+  const [loading, setLoading] = useState(publicApi.isBackendConfigured);
+  const [error, setError] = useState<string | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return faculty.filter((member) => {
-      if (selected !== "all" && member.collegeSlug !== selected) return false;
-      if (!q) return true;
-      return (
-        member.fullName.toLowerCase().includes(q) ||
-        member.designation.toLowerCase().includes(q) ||
-        (member.department?.toLowerCase().includes(q) ?? false)
+  const loadFilters = useCallback(async () => {
+    if (!publicApi.isBackendConfigured) return;
+    try {
+      const opts = await publicApi.fetchFacultyFilterOptions(
+        selected === "all" ? undefined : selected,
       );
-    });
-  }, [faculty, selected, query]);
+      setFilters(opts);
+    } catch {
+      // Keep existing filter options cleanly without blocking directory load
+    }
+  }, [selected]);
+
+  const loadFaculty = useCallback(async () => {
+    if (!publicApi.isBackendConfigured) {
+      setFaculty([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await publicApi.fetchFaculty({
+        collegeSlug: selected === "all" ? undefined : selected,
+        courseId: courseId || undefined,
+        academicYearId: academicYearId || undefined,
+        subjectId: subjectId || undefined,
+        search: query.trim() || undefined,
+        limit: 50,
+      });
+      setFaculty(data);
+    } catch {
+      setError("Unable to load the public faculty directory right now. Please retry.");
+    } finally {
+      setLoading(false);
+    }
+  }, [selected, courseId, academicYearId, subjectId, query]);
+
+  useEffect(() => {
+    setCourseId("");
+    setSubjectId("");
+    void loadFilters();
+  }, [selected, loadFilters]);
+
+  useEffect(() => {
+    void loadFaculty();
+  }, [loadFaculty]);
+
+  const availableSubjects = useMemo(
+    () => filters.subjects.filter((s) => !courseId || s.courseId === courseId),
+    [filters.subjects, courseId],
+  );
 
   return (
     <>
-      <SoftSurface variant="pure" radius={24} style={{ padding: 14 }}>
+      <SoftSurface variant="pure" radius={24} style={{ padding: 14, gap: 10 }}>
         <FilterBar
           selected={selected}
           onSelect={setSelected}
           query={query}
           onQuery={setQuery}
-          placeholder="Search faculty by name or department…"
+          placeholder="Search faculty by name or designation…"
         />
+
+        {filters.courses.length > 0 ? (
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11.5, ...font("bodyBold") }}>
+              Course
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <FilterChip label="All Courses" active={!courseId} onPress={() => { setCourseId(""); setSubjectId(""); }} />
+              {filters.courses.map((c) => (
+                <FilterChip
+                  key={c.id}
+                  label={c.title}
+                  active={courseId === c.id}
+                  onPress={() => {
+                    setCourseId(c.id);
+                    setSubjectId("");
+                  }}
+                />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {filters.academicYears.length > 0 ? (
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11.5, ...font("bodyBold") }}>
+              Academic Year
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <FilterChip label="All Years" active={!academicYearId} onPress={() => setAcademicYearId("")} />
+              {filters.academicYears.map((y) => (
+                <FilterChip
+                  key={y.id}
+                  label={y.label}
+                  active={academicYearId === y.id}
+                  onPress={() => setAcademicYearId(y.id)}
+                />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {availableSubjects.length > 0 ? (
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11.5, ...font("bodyBold") }}>
+              Subject
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <FilterChip label="All Subjects" active={!subjectId} onPress={() => setSubjectId("")} />
+              {availableSubjects.map((s) => (
+                <FilterChip
+                  key={s.id}
+                  label={`${s.code}: ${s.title}`}
+                  active={subjectId === s.id}
+                  onPress={() => setSubjectId(s.id)}
+                />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
       </SoftSurface>
-      {filtered.length === 0 ? (
+
+      {loading ? (
+        <LoadingSkeleton count={3} />
+      ) : error ? (
+        <ErrorState description={error} onRetry={() => void loadFaculty()} />
+      ) : faculty.length === 0 ? (
         <EmptyState
           icon="people-outline"
           tone="blue"
           title="Information will be updated soon."
           description={emptyDesc}
+          actionLabel={courseId || academicYearId || subjectId || query ? "Clear Filters" : undefined}
+          onAction={
+            courseId || academicYearId || subjectId || query
+              ? () => {
+                  setSelected("all");
+                  setCourseId("");
+                  setAcademicYearId("");
+                  setSubjectId("");
+                  setQuery("");
+                }
+              : undefined
+          }
         />
       ) : (
         <View
@@ -199,21 +370,49 @@ function FacultyView({ emptyDesc }: { emptyDesc: string }) {
             gap: 14,
           }}
         >
-          {filtered.map((member) => (
-            <AppCard key={member.id} tone="pure" style={{ width: isTablet ? "48.5%" : "100%", gap: 10 }}>
-              {member.photoUrl ? (
-                <SafeImage uri={member.photoUrl} alt={member.fullName} height={160} />
-              ) : null}
-              <CollegeBadge slug={member.collegeSlug} />
-              <Text style={{ color: theme.colors.onSurface, fontSize: 16, ...font("displayBold") }}>
-                {member.fullName}
-              </Text>
-              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, ...font("bodyMedium") }}>
-                {member.designation}
-                {member.department ? ` · ${member.department}` : ""}
-              </Text>
-            </AppCard>
-          ))}
+          {faculty.map((member) => {
+            const photo = publicApi.resolveMediaUrl(member.photoUrl);
+            return (
+              <AppCard key={member.id} tone="pure" style={{ width: isTablet ? "48.5%" : "100%", gap: 10 }}>
+                {photo ? <SafeImage uri={photo} alt={member.fullName} height={170} /> : null}
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <CollegeBadge slug={member.collegeSlug} />
+                  {member.gender ? (
+                    <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 11.5, ...font("bodyMedium") }}>
+                      {member.gender}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text style={{ color: theme.colors.onSurface, fontSize: 16.5, ...font("displayBold") }}>
+                  {member.fullName}
+                </Text>
+                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, ...font("bodyMedium") }}>
+                  {member.designation}
+                  {member.department ? ` · ${member.department}` : ""}
+                </Text>
+                {member.qualification ? (
+                  <Text style={{ color: theme.colors.onSurface, fontSize: 12.5, ...font("bodySemiBold") }}>
+                    Qualification: {member.qualification}
+                  </Text>
+                ) : null}
+                {member.teachingExperienceYears !== null ? (
+                  <Text style={{ color: theme.colors.primary, fontSize: 12.5, ...font("bodySemiBold") }}>
+                    Teaching Experience: {member.teachingExperienceYears} year(s)
+                  </Text>
+                ) : null}
+                {member.experienceSummary ? (
+                  <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, lineHeight: 18, ...font("bodyRegular") }}>
+                    {member.experienceSummary}
+                  </Text>
+                ) : null}
+                {member.subjects.length > 0 ? (
+                  <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, ...font("bodyRegular") }}>
+                    Subjects: {member.subjects.map((s) => s.title).join(", ")}
+                  </Text>
+                ) : null}
+              </AppCard>
+            );
+          })}
         </View>
       )}
     </>
@@ -223,42 +422,23 @@ function FacultyView({ emptyDesc }: { emptyDesc: string }) {
 function FacilitiesView({ emptyDesc }: { emptyDesc: string }) {
   const { theme, font } = useAppTheme();
   const { isTablet } = useResponsive();
-  const [selected, setSelected] = useState<CollegeSlug | "all">("all");
-  const [query, setQuery] = useState("");
   const facilities: PublicFacility[] = getPublicFacilities();
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return facilities.filter((item) => {
-      if (selected !== "all" && item.collegeSlug !== "group" && item.collegeSlug !== selected) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        item.title.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q) ||
-        (item.description?.toLowerCase().includes(q) ?? false)
-      );
-    });
-  }, [facilities, selected, query]);
 
   return (
     <>
-      <SoftSurface variant="pure" radius={24} style={{ padding: 14 }}>
-        <FilterBar
-          selected={selected}
-          onSelect={setSelected}
-          query={query}
-          onQuery={setQuery}
-          placeholder="Search laboratories or facilities…"
-        />
-      </SoftSurface>
-      {filtered.length === 0 ? (
+      <StatusBanner
+        tone="info"
+        icon="info-outline"
+        text="Facilities API gap: a dedicated public facilities endpoint is not yet implemented in the backend. College-specific facility images are shown inside each College page."
+      />
+      {facilities.length === 0 ? (
         <EmptyState
           icon="domain"
           tone="teal"
-          title="Information will be updated soon."
+          title="Facilities directory pending API"
           description={emptyDesc}
+          actionLabel="Explore Colleges"
+          onAction={() => router.push("/(public)/colleges")}
         />
       ) : (
         <View
@@ -268,17 +448,12 @@ function FacilitiesView({ emptyDesc }: { emptyDesc: string }) {
             gap: 14,
           }}
         >
-          {filtered.map((item) => (
+          {facilities.map((item) => (
             <AppCard key={item.id} tone="pure" style={{ width: isTablet ? "48.5%" : "100%", gap: 10 }}>
-              {item.imageUrl ? (
-                <SafeImage uri={item.imageUrl} alt={item.title} height={160} />
-              ) : null}
+              {item.imageUrl ? <SafeImage uri={item.imageUrl} alt={item.title} height={160} /> : null}
               <CollegeBadge slug={item.collegeSlug} />
               <Text style={{ color: theme.colors.onSurface, fontSize: 16, ...font("displayBold") }}>
                 {item.title}
-              </Text>
-              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, ...font("bodyRegular") }}>
-                {item.description ?? "Information will be updated soon."}
               </Text>
             </AppCard>
           ))}
@@ -289,23 +464,40 @@ function FacilitiesView({ emptyDesc }: { emptyDesc: string }) {
 }
 
 function EventsView({ emptyDesc }: { emptyDesc: string }) {
-  const { theme, soft, font } = useAppTheme();
+  const { theme, font } = useAppTheme();
   const [selected, setSelected] = useState<CollegeSlug | "all">("all");
   const [kind, setKind] = useState<"all" | "event" | "achievement">("all");
   const [query, setQuery] = useState("");
-  const events: PublicEvent[] = getPublicEvents();
+  const [events, setEvents] = useState<PublicEvent[]>([]);
+  const [loading, setLoading] = useState(publicApi.isBackendConfigured);
+  const [error, setError] = useState<string | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return events.filter((ev) => {
-      if (selected !== "all" && ev.collegeSlug !== "group" && ev.collegeSlug !== selected) {
-        return false;
-      }
-      if (kind !== "all" && ev.kind !== kind) return false;
-      if (!q) return true;
-      return ev.title.toLowerCase().includes(q) || ev.summary.toLowerCase().includes(q);
-    });
-  }, [events, selected, kind, query]);
+  const load = useCallback(async () => {
+    if (!publicApi.isBackendConfigured) {
+      setEvents([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await publicApi.fetchEvents({
+        collegeSlug: selected === "all" ? undefined : selected,
+        kind,
+        search: query.trim() || undefined,
+        limit: 50,
+      });
+      setEvents(data);
+    } catch {
+      setError("Unable to load published events and achievements right now.");
+    } finally {
+      setLoading(false);
+    }
+  }, [selected, kind, query]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   return (
     <>
@@ -318,40 +510,22 @@ function EventsView({ emptyDesc }: { emptyDesc: string }) {
           placeholder="Search events and achievements…"
         />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {(["all", "event", "achievement"] as const).map((option) => {
-            const active = kind === option;
-            return (
-              <Pressable
-                key={option}
-                onPress={() => setKind(option)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={{
-                  minHeight: 44,
-                  paddingHorizontal: 15,
-                  borderRadius: theme.radii.full,
-                  backgroundColor: active ? soft.brandViolet : soft.surfaceInset,
-                  borderWidth: 1,
-                  borderColor: active ? "rgba(255,255,255,0.22)" : soft.borderSubtle,
-                  boxShadow: active ? soft.shadowPrimary : undefined,
-                  justifyContent: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    color: active ? "#FFFFFF" : theme.colors.onSurface,
-                    fontSize: 12.5,
-                    ...font("bodyBold"),
-                  }}
-                >
-                  {option === "all" ? "All" : option === "event" ? "Events" : "Achievements"}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {(["all", "event", "achievement"] as const).map((option) => (
+            <FilterChip
+              key={option}
+              label={option === "all" ? "All" : option === "event" ? "Events" : "Achievements"}
+              active={kind === option}
+              onPress={() => setKind(option)}
+            />
+          ))}
         </View>
       </SoftSurface>
-      {filtered.length === 0 ? (
+
+      {loading ? (
+        <LoadingSkeleton count={3} />
+      ) : error ? (
+        <ErrorState description={error} onRetry={() => void load()} />
+      ) : events.length === 0 ? (
         <EmptyState
           icon="event"
           tone="gold"
@@ -359,23 +533,27 @@ function EventsView({ emptyDesc }: { emptyDesc: string }) {
           description={emptyDesc}
         />
       ) : (
-        filtered.map((ev) => (
-          <AppCard key={ev.id} tone="pure" style={{ gap: 10 }}>
-            {ev.imageUrl ? <SafeImage uri={ev.imageUrl} alt={ev.title} height={170} /> : null}
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <CollegeBadge slug={ev.collegeSlug} />
-              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, ...font("bodySemiBold") }}>
-                {ev.kind === "achievement" ? "Achievement" : "Event"}
+        events.map((ev) => {
+          const img = publicApi.resolveMediaUrl(ev.imageUrl);
+          const dateLabel = formatDate(ev.eventDateIso);
+          return (
+            <AppCard key={ev.id} tone="pure" style={{ gap: 10 }}>
+              {img ? <SafeImage uri={img} alt={ev.title} height={170} /> : null}
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <CollegeBadge slug={ev.collegeSlug} />
+                <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, ...font("bodySemiBold") }}>
+                  {dateLabel ?? (ev.kind === "achievement" ? "Achievement" : "Event")}
+                </Text>
+              </View>
+              <Text style={{ color: theme.colors.onSurface, fontSize: 16, ...font("displayBold") }}>
+                {ev.title}
               </Text>
-            </View>
-            <Text style={{ color: theme.colors.onSurface, fontSize: 16, ...font("displayBold") }}>
-              {ev.title}
-            </Text>
-            <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 14, ...font("bodyRegular") }}>
-              {ev.summary}
-            </Text>
-          </AppCard>
-        ))
+              <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 14, lineHeight: 20, ...font("bodyRegular") }}>
+                {ev.summary}
+              </Text>
+            </AppCard>
+          );
+        })
       )}
     </>
   );
@@ -384,59 +562,33 @@ function EventsView({ emptyDesc }: { emptyDesc: string }) {
 function GalleryView({ emptyDesc }: { emptyDesc: string }) {
   const { theme, font } = useAppTheme();
   const { isTablet } = useResponsive();
-  const [selected, setSelected] = useState<CollegeSlug | "all">("all");
-  const [query, setQuery] = useState("");
   const items: PublicGalleryItem[] = getPublicGallery();
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return items.filter((item) => {
-      if (selected !== "all" && item.collegeSlug !== "group" && item.collegeSlug !== selected) {
-        return false;
-      }
-      if (!q) return true;
-      return item.title.toLowerCase().includes(q) || item.altText.toLowerCase().includes(q);
-    });
-  }, [items, selected, query]);
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        icon="photo-library"
+        tone="coral"
+        title="View galleries per College & Course"
+        description={emptyDesc}
+        actionLabel="Browse Colleges"
+        onAction={() => router.push("/(public)/colleges")}
+      />
+    );
+  }
 
   return (
-    <>
-      <SoftSurface variant="pure" radius={24} style={{ padding: 14 }}>
-        <FilterBar
-          selected={selected}
-          onSelect={setSelected}
-          query={query}
-          onQuery={setQuery}
-          placeholder="Search campus gallery…"
-        />
-      </SoftSurface>
-      {filtered.length === 0 ? (
-        <EmptyState
-          icon="photo-library"
-          tone="coral"
-          title="Information will be updated soon."
-          description={emptyDesc}
-        />
-      ) : (
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap: 14,
-          }}
-        >
-          {filtered.map((item) => (
-            <AppCard key={item.id} tone="pure" style={{ width: isTablet ? "48.5%" : "100%", gap: 10 }}>
-              <SafeImage uri={item.imageUrl} alt={item.altText} height={190} />
-              <CollegeBadge slug={item.collegeSlug} />
-              <Text style={{ color: theme.colors.onSurface, fontSize: 15, ...font("displayBold") }}>
-                {item.title}
-              </Text>
-            </AppCard>
-          ))}
-        </View>
-      )}
-    </>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
+      {items.map((item) => (
+        <AppCard key={item.id} tone="pure" style={{ width: isTablet ? "48.5%" : "100%", gap: 10 }}>
+          <SafeImage uri={item.imageUrl} alt={item.altText} height={190} />
+          <CollegeBadge slug={item.collegeSlug} />
+          <Text style={{ color: theme.colors.onSurface, fontSize: 15, ...font("displayBold") }}>
+            {item.title}
+          </Text>
+        </AppCard>
+      ))}
+    </View>
   );
 }
 
@@ -456,8 +608,8 @@ function ContactView({ emptyDesc }: { emptyDesc: string }) {
         tone="blue"
         title="Information will be updated soon."
         description={emptyDesc}
-        actionLabel="Admission Enquiry"
-        onAction={() => router.push("/admissions")}
+        actionLabel="Browse Colleges"
+        onAction={() => router.push("/(public)/colleges")}
       />
     );
   }
@@ -465,46 +617,20 @@ function ContactView({ emptyDesc }: { emptyDesc: string }) {
   return (
     <AppCard tone="pure" style={{ gap: 12 }}>
       {contact.addressLines.length > 0 ? (
-        <View style={{ gap: 4 }}>
-          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, ...font("bodyBold") }}>
-            Campus Address
-          </Text>
-          <Text selectable style={{ color: theme.colors.onSurface, fontSize: 15, ...font("bodyRegular") }}>
-            {contact.addressLines.join("\n")}
-          </Text>
-        </View>
+        <Text selectable style={{ color: theme.colors.onSurface, fontSize: 15, ...font("bodyRegular") }}>
+          {contact.addressLines.join("\n")}
+        </Text>
       ) : null}
       {contact.phoneNumbers.map((phone) => (
-        <Pressable
-          key={phone}
-          onPress={() => void Linking.openURL(`tel:${phone.replace(/\s+/g, "")}`)}
-          accessibilityRole="button"
-          style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10 }}
-        >
-          <SoftIconWell icon="phone" tone="teal" size={38} radius={13} />
-          <Text style={{ color: soft.brandBlue, fontSize: 15, ...font("bodyBold") }}>
-            {phone}
-          </Text>
+        <Pressable key={phone} onPress={() => void Linking.openURL(`tel:${phone.replace(/\s+/g, "")}`)} accessibilityRole="button">
+          <Text style={{ color: soft.brandBlue, fontSize: 15, ...font("bodyBold") }}>{phone}</Text>
         </Pressable>
       ))}
       {contact.emails.map((email) => (
-        <Pressable
-          key={email}
-          onPress={() => void Linking.openURL(`mailto:${email}`)}
-          accessibilityRole="button"
-          style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10 }}
-        >
-          <SoftIconWell icon="email" tone="violet" size={38} radius={13} />
-          <Text style={{ color: soft.brandBlue, fontSize: 15, ...font("bodyBold") }}>
-            {email}
-          </Text>
+        <Pressable key={email} onPress={() => void Linking.openURL(`mailto:${email}`)} accessibilityRole="button">
+          <Text style={{ color: soft.brandBlue, fontSize: 15, ...font("bodyBold") }}>{email}</Text>
         </Pressable>
       ))}
-      {contact.officeHours ? (
-        <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13, ...font("bodyRegular") }}>
-          Office hours: {contact.officeHours}
-        </Text>
-      ) : null}
     </AppCard>
   );
 }
@@ -518,35 +644,15 @@ const SLUG_TO_ICON: Record<CollegeSlug, { icon: "biotech" | "local-hospital" | "
 function AboutView({ emptyDesc }: { emptyDesc: string }) {
   const { theme, font } = useAppTheme();
   const colleges = getPublicColleges();
-  const profile = INSTITUTIONAL_PROFILE;
-  const hasProfileDetails = Boolean(
-    profile.mission || profile.vision || profile.governanceSummary || profile.approvalsSummary,
-  );
 
   return (
     <>
-      {hasProfileDetails ? (
-        <AppCard tone="pure" style={{ gap: 10 }}>
-          {profile.mission ? (
-            <Text style={{ color: theme.colors.onSurface, fontSize: 14, ...font("bodyRegular") }}>
-              Mission: {profile.mission}
-            </Text>
-          ) : null}
-          {profile.vision ? (
-            <Text style={{ color: theme.colors.onSurface, fontSize: 14, ...font("bodyRegular") }}>
-              Vision: {profile.vision}
-            </Text>
-          ) : null}
-        </AppCard>
-      ) : (
-        <EmptyState
-          icon="info"
-          tone="purple"
-          title="Information will be updated soon."
-          description={emptyDesc}
-        />
-      )}
-
+      <EmptyState
+        icon="info"
+        tone="purple"
+        title="Information will be updated soon."
+        description={emptyDesc}
+      />
       <View style={{ gap: 12 }}>
         <Text style={{ color: theme.colors.onSurface, fontSize: 18, ...font("displayBold") }}>
           Constituent Colleges
@@ -555,22 +661,8 @@ function AboutView({ emptyDesc }: { emptyDesc: string }) {
           const meta = SLUG_TO_ICON[c.slug];
           const accent = theme.college[c.slug];
           return (
-            <Pressable
-              key={c.slug}
-              onPress={() => router.push(`/college/${c.slug}`)}
-              accessibilityRole="button"
-              style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}
-            >
-              <AppCard
-                tone="pure"
-                accentColor={accent.primary}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  paddingTop: 18,
-                }}
-              >
+            <Pressable key={c.slug} onPress={() => router.push(`/college/${c.slug}`)} accessibilityRole="button">
+              <AppCard tone="pure" accentColor={accent.primary} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 18 }}>
                 <SoftIconWell icon={meta.icon} tone={meta.tone} size={44} radius={14} filled />
                 <View style={{ gap: 5, flex: 1 }}>
                   <CollegeBadge slug={c.slug} />
@@ -584,12 +676,7 @@ function AboutView({ emptyDesc }: { emptyDesc: string }) {
           );
         })}
       </View>
-
-      <AppButton
-        label="Admission Enquiry"
-        icon="how-to-reg"
-        onPress={() => router.push("/admissions")}
-      />
+      <AppButton label="Admission Enquiry" icon="how-to-reg" onPress={() => router.push("/admissions")} />
     </>
   );
 }
@@ -608,7 +695,7 @@ export function DirectoryScreen({ topic }: { topic: string }) {
   if (!meta) {
     return (
       <ScreenContainer
-        hero={
+        fixedHeader={
           <CurvedHero
             title="Page Not Found"
             subtitle="This information section does not exist."
@@ -622,7 +709,7 @@ export function DirectoryScreen({ topic }: { topic: string }) {
           icon="info"
           tone="coral"
           title="Page Not Found"
-          description="This information section does not exist. Please return to the More menu to browse available public sections."
+          description="This information section does not exist. Please return to the More menu."
           actionLabel="Go to More"
           onAction={() => router.replace("/(public)/more")}
         />
@@ -633,7 +720,7 @@ export function DirectoryScreen({ topic }: { topic: string }) {
   return (
     <ScreenContainer
       keyboardShouldPersistTaps="handled"
-      hero={
+      fixedHeader={
         <CurvedHero
           title={meta.title}
           subtitle={meta.summary}

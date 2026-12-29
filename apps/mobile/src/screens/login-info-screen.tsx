@@ -201,7 +201,8 @@ export function LoginInfoScreen() {
   return (
     <ScreenContainer
       gap={18}
-      hero={
+      keyboardShouldPersistTaps="handled"
+      fixedHeader={
         <CurvedHero
           title="Account Login"
           subtitle="Username or verified email sign-in. No Google sign-in or SMS OTP."

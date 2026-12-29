@@ -9,6 +9,7 @@ import { OfflineBanner } from "./status-states";
 export function ScreenContainer({
   children,
   hero,
+  fixedHeader,
   refreshing = false,
   onRefresh,
   keyboardShouldPersistTaps,
@@ -19,6 +20,8 @@ export function ScreenContainer({
 }: {
   children: ReactNode;
   hero?: ReactNode;
+  /** Optional navigation bar pinned above the ScrollView (does not scroll away). */
+  fixedHeader?: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
   keyboardShouldPersistTaps?: "always" | "never" | "handled";
@@ -35,7 +38,7 @@ export function ScreenContainer({
   const resolvedBottom =
     paddingBottom ?? (hasFloatingTabBar ? Math.max(108, insets.bottom + 98) : Math.max(36, insets.bottom + 24));
 
-  return (
+  const scrollBody = (
     <ScrollView
       keyboardShouldPersistTaps={keyboardShouldPersistTaps}
       contentInsetAdjustmentBehavior="never"
@@ -74,4 +77,15 @@ export function ScreenContainer({
       </View>
     </ScrollView>
   );
+
+  if (fixedHeader) {
+    return (
+      <View style={{ flex: 1, backgroundColor: soft.canvas }}>
+        <View style={{ zIndex: 20 }}>{fixedHeader}</View>
+        {scrollBody}
+      </View>
+    );
+  }
+
+  return scrollBody;
 }

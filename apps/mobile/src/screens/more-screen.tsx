@@ -53,7 +53,7 @@ export function MoreScreen() {
       <FadeInView style={{ gap: 22 }}>
         <SectionGroup title="Institution">
           <InfoRow icon="info" tone="purple" title="About the Institution" onPress={() => router.push("/info/about")} showDivider />
-          <InfoRow icon="how-to-reg" tone="blue" title="Admission Enquiry" subtitle="Development-only validation form" onPress={() => router.push("/admissions")} showDivider />
+          <InfoRow icon="how-to-reg" tone="blue" title="Admission Enquiry" subtitle="Submit an enquiry for any college" onPress={() => router.push("/admissions")} showDivider />
           <InfoRow icon="people" tone="violet" title="Faculty Directory" onPress={() => router.push("/info/faculty")} showDivider />
           <InfoRow icon="domain" tone="teal" title="Facilities" onPress={() => router.push("/info/facilities")} showDivider />
           <InfoRow icon="event" tone="gold" title="Events & Achievements" onPress={() => router.push("/info/events")} showDivider />
@@ -81,7 +81,7 @@ export function MoreScreen() {
             icon="login"
             tone="blue"
             title="Login to Your Account"
-            subtitle="Student, Faculty & Staff portals (Phase 5+)"
+            subtitle="Student, Attendant, Principal, Accountant & Super Admin"
             onPress={() => router.push("/login-info")}
             showDivider
           />
