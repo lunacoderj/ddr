@@ -1,3 +1,4 @@
+import { ApiClientError, createApiClient } from "@ddr/api-client";
 import {
   ATTENDANCE_MODE_LABELS,
   ATTENDANCE_SESSION_SLOT_LABELS,
@@ -9,7 +10,7 @@ import {
 } from "@ddr/contracts";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 import { AppButton } from "@/components/app-button";
 import { AppCard } from "@/components/app-card";
 import { ScreenContainer } from "@/components/screen-container";
@@ -17,6 +18,7 @@ import { CurvedHero, SoftIconWell, SoftThemeToggle } from "@/components/soft-sur
 import { StatusBanner } from "@/components/status-states";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useAuth } from "@/hooks/use-auth";
+import { mobileConfig } from "@/lib/config";
 
 const SLUG_TO_ROLE: Record<string, UserRole> = {
   "super-admin": "super_admin",
@@ -28,12 +30,21 @@ const SLUG_TO_ROLE: Record<string, UserRole> = {
 
 /**
  * Minimal Phase 5 protected mobile portal route shell.
+ * Uses automatic secure session restoration and single-flight token refresh retries.
  * Full role-specific dashboards open in later phases.
  */
 export default function MobilePortalShellScreen() {
   const { role } = useLocalSearchParams<{ role: string }>();
   const { theme, font } = useAppTheme();
-  const { user, apiClient, logout } = useAuth();
+  const {
+    user,
+    sessionStatus,
+    sessionError,
+    isRestoring,
+    isRefreshing,
+    executeWithAuthRetry,
+    logout,
+  } = useAuth();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [studentDaily, setStudentDaily] = useState<
     Array<{
@@ -57,43 +68,93 @@ export default function MobilePortalShellScreen() {
     locked: number;
   } | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const expectedRole = SLUG_TO_ROLE[role ?? ""];
 
-  const loadRoleData = useCallback(async () => {
-    if (!user || !apiClient || !expectedRole || !user.roles.includes(expectedRole)) return;
-    setSyncError(null);
-    try {
-      const notifRes = await apiClient.listMyNotifications({ limit: 10 });
-      setNotifications(notifRes.data.items);
-
-      if (expectedRole === "student") {
-        const res = await apiClient.getStudentDailyAttendance();
-        setStudentDaily(res.data.slice(0, 10));
-      } else if (expectedRole === "attendant") {
-        const res = await apiClient.getAttendantDashboard();
-        setAttendantSummary({
-          collegeName: res.data.college.name,
-          modeLabel: ATTENDANCE_MODE_LABELS[res.data.rule.mode],
-          date: res.data.date,
-          sectionCount: res.data.sections.length,
-        });
-      } else if (expectedRole === "principal") {
-        const res = await apiClient.getPrincipalAttendanceOverview();
-        setPrincipalSummary({
-          notGiven: res.data.attendanceNotGivenCount,
-          pendingCorrections: res.data.pendingCorrectionsCount,
-          locked: res.data.lockedSessionsCount,
-        });
-      }
-    } catch (err) {
-      setSyncError(err instanceof Error ? err.message : "Unable to sync live attendance data.");
+  useEffect(() => {
+    if (sessionStatus === "expired") {
+      router.replace("/login-info");
     }
-  }, [user, apiClient, expectedRole]);
+  }, [sessionStatus]);
+
+  const loadRoleData = useCallback(async () => {
+    const baseUrl = mobileConfig.apiBaseUrl;
+    if (!user || !baseUrl || !expectedRole || !user.roles.includes(expectedRole)) return;
+    setSyncError(null);
+    setSyncing(true);
+    try {
+      await executeWithAuthRetry(async (accessToken) => {
+        const scopedClient = createApiClient({
+          baseUrl,
+          timeoutMs: mobileConfig.apiTimeoutMs,
+          getAuthToken: () => accessToken,
+        });
+
+        const notifRes = await scopedClient.listMyNotifications({ limit: 10 });
+        setNotifications(notifRes.data.items);
+
+        if (expectedRole === "student") {
+          const res = await scopedClient.getStudentDailyAttendance();
+          setStudentDaily(res.data.slice(0, 10));
+        } else if (expectedRole === "attendant") {
+          const res = await scopedClient.getAttendantDashboard();
+          setAttendantSummary({
+            collegeName: res.data.college.name,
+            modeLabel: ATTENDANCE_MODE_LABELS[res.data.rule.mode],
+            date: res.data.date,
+            sectionCount: res.data.sections.length,
+          });
+        } else if (expectedRole === "principal") {
+          const res = await scopedClient.getPrincipalAttendanceOverview();
+          setPrincipalSummary({
+            notGiven: res.data.attendanceNotGivenCount,
+            pendingCorrections: res.data.pendingCorrectionsCount,
+            locked: res.data.lockedSessionsCount,
+          });
+        }
+      });
+    } catch (err) {
+      if (err instanceof ApiClientError && (err.status === 401 || err.status === 403)) {
+        setSyncError(err.message);
+        return;
+      }
+      setSyncError(
+        err instanceof Error ? err.message : "Unable to sync live attendance data.",
+      );
+    } finally {
+      setSyncing(false);
+    }
+  }, [user, expectedRole, executeWithAuthRetry]);
 
   useEffect(() => {
     void loadRoleData();
   }, [loadRoleData]);
+
+  if (isRestoring) {
+    return (
+      <ScreenContainer
+        gap={16}
+        fixedHeader={
+          <CurvedHero
+            title="Restoring Session"
+            subtitle="Verifying your secure session on this device."
+            showBack
+            onBack={() => router.replace("/(public)/home")}
+            trailing={<SoftThemeToggle onHero />}
+          />
+        }
+      >
+        <AppCard tone="pure" style={{ padding: 24, alignItems: "center", gap: 12 }}>
+          <ActivityIndicator size="small" color={theme.colors.primary} />
+          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 13.5, ...font("bodyMedium") }}>
+            Checking encrypted credentials…
+          </Text>
+        </AppCard>
+      </ScreenContainer>
+    );
+  }
 
   if (!user) {
     return (
@@ -110,9 +171,13 @@ export default function MobilePortalShellScreen() {
         }
       >
         <AppCard tone="pure" style={{ padding: 20, gap: 12 }}>
-          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 14, ...font("bodyRegular") }}>
-            No active session found.
-          </Text>
+          {sessionError ? (
+            <StatusBanner tone="warning" icon="history" text={sessionError} />
+          ) : (
+            <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 14, ...font("bodyRegular") }}>
+              No active session found.
+            </Text>
+          )}
           <AppButton label="Login to Your Account" onPress={() => router.replace("/login-info")} />
           <AppButton
             label="Explore as Public"
@@ -143,6 +208,10 @@ export default function MobilePortalShellScreen() {
             Active role: {ROLE_LABELS[user.primaryRole]}
           </Text>
           <AppButton
+            label="Open My Portal"
+            onPress={() => router.replace(user.portalPath as never)}
+          />
+          <AppButton
             label="Explore as Public"
             variant="secondary"
             onPress={() => router.replace("/(public)/home")}
@@ -151,6 +220,10 @@ export default function MobilePortalShellScreen() {
       </ScreenContainer>
     );
   }
+
+  const warningText = syncError
+    ? `Live backend sync unavailable: ${syncError}. Check Wi-Fi/firewall or API availability and tap Refresh Live Status.`
+    : sessionError;
 
   return (
     <ScreenContainer
@@ -165,19 +238,15 @@ export default function MobilePortalShellScreen() {
         />
       }
     >
-      {syncError ? (
-        <StatusBanner
-          tone="warning"
-          icon="wifi-off"
-          text={`Live backend sync unavailable: ${syncError}. Check Wi-Fi/firewall or API availability and tap Refresh Live Status.`}
-        />
+      {warningText ? (
+        <StatusBanner tone="warning" icon="wifi-off" text={warningText} />
       ) : null}
       <AppCard tone="pure" style={{ padding: 20, gap: 12 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <SoftIconWell icon="verified-user" tone="teal" size={46} radius={16} filled />
           <View style={{ flex: 1 }}>
             <Text style={{ color: theme.colors.onSurface, fontSize: 17, ...font("displayBold") }}>
-              Session Active
+              {isRefreshing ? "Refreshing Session…" : "Session Active"}
             </Text>
             <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12.5, ...font("bodyRegular") }}>
               Role: {ROLE_LABELS[user.primaryRole]} · Status: {user.accountStatus}
@@ -274,15 +343,31 @@ export default function MobilePortalShellScreen() {
       ) : null}
 
       <View style={{ gap: 10 }}>
-        <AppButton label="Refresh Live Status" variant="secondary" onPress={() => void loadRoleData()} />
+        <AppButton
+          label={syncing ? "Refreshing…" : "Refresh Live Status"}
+          variant="secondary"
+          icon="refresh"
+          loading={syncing}
+          disabled={syncing || signingOut}
+          onPress={() => void loadRoleData()}
+        />
         <AppButton
           label="Explore Public Campus"
           variant="secondary"
           onPress={() => router.replace("/(public)/home")}
+          disabled={signingOut}
         />
         <AppButton
-          label="Sign Out"
-          onPress={() => void logout().then(() => router.replace("/login-info"))}
+          label={signingOut ? "Signing Out…" : "Sign Out"}
+          loading={signingOut}
+          disabled={signingOut}
+          onPress={() => {
+            setSigningOut(true);
+            void logout().finally(() => {
+              setSigningOut(false);
+              router.replace("/login-info");
+            });
+          }}
         />
       </View>
     </ScreenContainer>

@@ -10,36 +10,56 @@ import type {
   PasswordResetConfirmInput,
   PasswordResetRequestInput,
 } from "@ddr/contracts";
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  createSessionManager,
+  type AuthSessionApi,
+  type SessionSnapshot,
+  type SessionStatus,
+  type StoredAuthSession,
+} from "@/lib/auth-session";
 import { mobileConfig } from "@/lib/config";
+import { createPlatformSecureStorage } from "@/lib/secure-storage";
 
-interface SessionState {
-  accessToken: string;
-  refreshToken: string;
-  expiresAtIso: string;
-  refreshExpiresAtIso: string;
-  user: AuthSessionUser;
-}
-
-type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type AuthActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; status?: number; isNetworkError?: boolean };
 
 interface MobileAuthContextValue {
   user: AuthSessionUser | null;
   accessToken: string | null;
+  sessionStatus: SessionStatus;
+  sessionError: string | null;
+  isRestoring: boolean;
+  isRefreshing: boolean;
   apiClient: ReturnType<typeof createApiClient> | null;
   isBackendConfigured: boolean;
-  loginWithPassword: (input: PasswordLoginInput) => Promise<ActionResult<AuthTokenResponse>>;
-  activationStart: (input: ActivationStartInput) => Promise<ActionResult<ActivationStartResponse>>;
+  restoreSession: () => Promise<SessionSnapshot>;
+  refreshSession: () => Promise<StoredAuthSession | null>;
+  executeWithAuthRetry: <T>(operation: (accessToken: string) => Promise<T>) => Promise<T>;
+  clearSessionError: () => void;
+  loginWithPassword: (input: PasswordLoginInput) => Promise<AuthActionResult<AuthTokenResponse>>;
+  activationStart: (
+    input: ActivationStartInput,
+  ) => Promise<AuthActionResult<ActivationStartResponse>>;
   activationVerifyEmail: (
     input: ActivationVerifyEmailInput,
-  ) => Promise<ActionResult<{ emailVerified: true }>>;
+  ) => Promise<AuthActionResult<{ emailVerified: true }>>;
   activationComplete: (
     input: ActivationCompleteInput,
-  ) => Promise<ActionResult<{ activated: true; message: string }>>;
+  ) => Promise<AuthActionResult<{ activated: true; message: string }>>;
   passwordResetRequest: (
     input: PasswordResetRequestInput,
   ) => Promise<
-    ActionResult<{
+    AuthActionResult<{
       message: string;
       emailChallengeId: string;
       expiresAtIso: string;
@@ -48,138 +68,242 @@ interface MobileAuthContextValue {
   >;
   passwordResetConfirm: (
     input: PasswordResetConfirmInput,
-  ) => Promise<ActionResult<{ reset: true; revokedSessions: number }>>;
+  ) => Promise<AuthActionResult<{ reset: true; revokedSessions: number }>>;
   logout: () => Promise<void>;
 }
 
 const MobileAuthContext = createContext<MobileAuthContextValue | null>(null);
 
-function wrapErr(err: unknown, fallback: string) {
+const NOT_CONFIGURED_ERROR =
+  "Backend authentication is not configured yet (set EXPO_PUBLIC_API_BASE_URL). No mock login is permitted.";
+
+function isLikelyNetworkError(err: unknown): boolean {
   if (err instanceof ApiClientError) {
-    return { ok: false as const, error: err.message };
+    return err.status >= 502 && err.status <= 504;
   }
-  return { ok: false as const, error: fallback };
+  if (err instanceof Error) {
+    return (
+      err.name === "AbortError" ||
+      err.name === "TypeError" ||
+      /network|fetch|timeout|timed out|offline/i.test(err.message)
+    );
+  }
+  return false;
 }
 
 /**
- * Mobile auth session provider (Expo Go compatible — zero extra native deps).
- * Strictly in-memory session storage (zero AsyncStorage secret persistence).
- * Migrate token storage to `expo-secure-store` (Android Keystore) before production APK builds.
+ * Formats user-facing errors without ever printing tokens, passwords, or OTP payloads.
+ */
+function wrapErr(err: unknown, fallback: string): AuthActionResult<never> {
+  if (err instanceof ApiClientError) {
+    return {
+      ok: false,
+      error: err.message || fallback,
+      status: err.status,
+      isNetworkError: err.status >= 502 && err.status <= 504,
+    };
+  }
+  if (err instanceof Error && err.name === "AbortError") {
+    return {
+      ok: false,
+      error: "Request timed out. Please check your connection and try again.",
+      isNetworkError: true,
+    };
+  }
+  if (isLikelyNetworkError(err)) {
+    return {
+      ok: false,
+      error: "Unable to reach the campus API. Check your internet connection and retry.",
+      isNetworkError: true,
+    };
+  }
+  return { ok: false, error: fallback };
+}
+
+/**
+ * Mobile Auth V2 session provider backed by `expo-secure-store` on Android/iOS
+ * (in-memory only on web preview — zero localStorage/AsyncStorage secret persistence).
+ *
+ * Uses verified backend refresh-token rotation (`POST /api/v1/auth/refresh`) with
+ * single-flight deduplication and logout race protection via `createSessionManager`.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<SessionState | null>(null);
-
-  const client = useMemo(() => {
+  const baseClient = useMemo(() => {
     if (!mobileConfig.apiBaseUrl) return null;
     return createApiClient({
       baseUrl: mobileConfig.apiBaseUrl,
       timeoutMs: mobileConfig.apiTimeoutMs,
-      getAuthToken: () => session?.accessToken ?? null,
     });
-  }, [session?.accessToken]);
+  }, []);
 
-  const notConfigured =
-    "Backend authentication is not configured yet (set EXPO_PUBLIC_API_BASE_URL). No mock login is permitted.";
+  const manager = useMemo(() => {
+    const storage = createPlatformSecureStorage();
+    const baseUrl = mobileConfig.apiBaseUrl;
+    const timeoutMs = mobileConfig.apiTimeoutMs;
+
+    const sessionApi: AuthSessionApi | null =
+      baseClient && baseUrl
+        ? {
+            refresh: async (refreshToken) => {
+              const res = await baseClient.authRefresh({ refreshToken });
+              return res.data;
+            },
+            fetchMe: async (accessToken) => {
+              const scoped = createApiClient({
+                baseUrl,
+                timeoutMs,
+                getAuthToken: () => accessToken,
+              });
+              const res = await scoped.authMe();
+              return res.data;
+            },
+            logout: async (accessToken) => {
+              const scoped = createApiClient({
+                baseUrl,
+                timeoutMs,
+                getAuthToken: () => accessToken,
+              });
+              await scoped.authLogout();
+            },
+          }
+        : null;
+
+    return createSessionManager({
+      storage,
+      api: sessionApi,
+    });
+  }, [baseClient]);
+
+  const [snapshot, setSnapshot] = useState<SessionSnapshot>(() => manager.getSnapshot());
+
+  useEffect(() => {
+    const unsubscribe = manager.subscribe(setSnapshot);
+    setSnapshot(manager.getSnapshot());
+    void manager.restoreSession();
+    return unsubscribe;
+  }, [manager]);
+
+  const authenticatedClient = useMemo(() => {
+    if (!mobileConfig.apiBaseUrl) return null;
+    return createApiClient({
+      baseUrl: mobileConfig.apiBaseUrl,
+      timeoutMs: mobileConfig.apiTimeoutMs,
+      getAuthToken: () => manager.getValidAccessToken(),
+    });
+  }, [manager]);
 
   const loginWithPassword = useCallback(
-    async (input: PasswordLoginInput) => {
-      if (!client) return { ok: false as const, error: notConfigured };
+    async (input: PasswordLoginInput): Promise<AuthActionResult<AuthTokenResponse>> => {
+      if (!baseClient) return { ok: false, error: NOT_CONFIGURED_ERROR };
       try {
-        const res = await client.authV2Login({ ...input, platform: "android" });
-        setSession({
-          accessToken: res.data.accessToken,
-          refreshToken: res.data.refreshToken,
-          expiresAtIso: res.data.expiresAtIso,
-          refreshExpiresAtIso: res.data.refreshExpiresAtIso,
-          user: res.data.user,
-        });
-        return { ok: true as const, data: res.data };
+        const res = await baseClient.authV2Login({ ...input, platform: "android" });
+        await manager.saveSession(res.data);
+        return { ok: true, data: res.data };
       } catch (err) {
         return wrapErr(err, "Unable to sign in right now.");
       }
     },
-    [client],
+    [baseClient, manager],
   );
 
   const activationStart = useCallback(
-    async (input: ActivationStartInput) => {
-      if (!client) return { ok: false as const, error: notConfigured };
+    async (input: ActivationStartInput): Promise<AuthActionResult<ActivationStartResponse>> => {
+      if (!baseClient) return { ok: false, error: NOT_CONFIGURED_ERROR };
       try {
-        const res = await client.authV2ActivateStart(input);
-        return { ok: true as const, data: res.data };
+        const res = await baseClient.authV2ActivateStart(input);
+        return { ok: true, data: res.data };
       } catch (err) {
         return wrapErr(err, "Unable to start account activation.");
       }
     },
-    [client],
+    [baseClient],
   );
 
   const activationVerifyEmail = useCallback(
-    async (input: ActivationVerifyEmailInput) => {
-      if (!client) return { ok: false as const, error: notConfigured };
+    async (
+      input: ActivationVerifyEmailInput,
+    ): Promise<AuthActionResult<{ emailVerified: true }>> => {
+      if (!baseClient) return { ok: false, error: NOT_CONFIGURED_ERROR };
       try {
-        const res = await client.authV2ActivateVerifyEmail(input);
-        return { ok: true as const, data: res.data };
+        const res = await baseClient.authV2ActivateVerifyEmail(input);
+        return { ok: true, data: res.data };
       } catch (err) {
         return wrapErr(err, "Unable to verify email code.");
       }
     },
-    [client],
+    [baseClient],
   );
 
   const activationComplete = useCallback(
-    async (input: ActivationCompleteInput) => {
-      if (!client) return { ok: false as const, error: notConfigured };
+    async (
+      input: ActivationCompleteInput,
+    ): Promise<AuthActionResult<{ activated: true; message: string }>> => {
+      if (!baseClient) return { ok: false, error: NOT_CONFIGURED_ERROR };
       try {
-        const res = await client.authV2ActivateComplete(input);
-        return { ok: true as const, data: res.data };
+        const res = await baseClient.authV2ActivateComplete(input);
+        return { ok: true, data: res.data };
       } catch (err) {
         return wrapErr(err, "Unable to complete account activation.");
       }
     },
-    [client],
+    [baseClient],
   );
 
   const passwordResetRequest = useCallback(
     async (input: PasswordResetRequestInput) => {
-      if (!client) return { ok: false as const, error: notConfigured };
+      if (!baseClient) return { ok: false as const, error: NOT_CONFIGURED_ERROR };
       try {
-        const res = await client.authV2PasswordResetRequest(input);
+        const res = await baseClient.authV2PasswordResetRequest(input);
         return { ok: true as const, data: res.data };
       } catch (err) {
         return wrapErr(err, "Unable to request password reset.");
       }
     },
-    [client],
+    [baseClient],
   );
 
   const passwordResetConfirm = useCallback(
     async (input: PasswordResetConfirmInput) => {
-      if (!client) return { ok: false as const, error: notConfigured };
+      if (!baseClient) return { ok: false as const, error: NOT_CONFIGURED_ERROR };
       try {
-        const res = await client.authV2PasswordResetConfirm(input);
+        const res = await baseClient.authV2PasswordResetConfirm(input);
+        // Server revokes all active sessions on password reset; clear local secure storage too.
+        await manager.logout();
         return { ok: true as const, data: res.data };
       } catch (err) {
         return wrapErr(err, "Unable to reset password.");
       }
     },
-    [client],
+    [baseClient, manager],
   );
 
-  const logout = useCallback(async () => {
-    if (client && session?.accessToken) {
-      await client.authLogout().catch(() => {});
-    }
-    setSession(null);
-  }, [client, session?.accessToken]);
+  const restoreSession = useCallback(() => manager.restoreSession(), [manager]);
+  const refreshSession = useCallback(() => manager.refreshSession(), [manager]);
+  const executeWithAuthRetry = useCallback(
+    <T,>(operation: (accessToken: string) => Promise<T>) =>
+      manager.executeWithAuthRetry(operation),
+    [manager],
+  );
+  const clearSessionError = useCallback(() => manager.clearError(), [manager]);
+  const logout = useCallback(() => manager.logout(), [manager]);
+
+  const isRestoring = snapshot.status === "idle" || snapshot.status === "restoring";
 
   return (
     <MobileAuthContext.Provider
       value={{
-        user: session?.user ?? null,
-        accessToken: session?.accessToken ?? null,
-        apiClient: client,
+        user: snapshot.session?.user ?? null,
+        accessToken: snapshot.session?.accessToken ?? null,
+        sessionStatus: snapshot.status,
+        sessionError: snapshot.errorMessage,
+        isRestoring,
+        isRefreshing: snapshot.isRefreshing,
+        apiClient: authenticatedClient,
         isBackendConfigured: mobileConfig.isBackendConfigured,
+        restoreSession,
+        refreshSession,
+        executeWithAuthRetry,
+        clearSessionError,
         loginWithPassword,
         activationStart,
         activationVerifyEmail,
