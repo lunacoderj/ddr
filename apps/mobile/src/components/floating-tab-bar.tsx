@@ -43,6 +43,8 @@ const TAB_ICONS: Record<string, { active: IconName; inactive: IconName }> = {
   finance: { active: "account-balance-wallet", inactive: "account-balance-wallet" },
   notifications: { active: "notifications", inactive: "notifications-none" },
   security: { active: "verified-user", inactive: "verified-user" },
+  audit: { active: "history", inactive: "history" },
+  system: { active: "dns", inactive: "dns" },
   more: { active: "grid-view", inactive: "grid-view" },
 };
 
@@ -62,6 +64,8 @@ export function FloatingTabBar({
   const safeInsets = useSafeAreaInsets();
   const bottomOffset = Math.max(12, (propInsets?.bottom ?? safeInsets.bottom) + 6);
 
+  const compact = state.routes.length >= 6;
+
   return (
     <View
       pointerEvents="box-none"
@@ -71,21 +75,21 @@ export function FloatingTabBar({
         right: 0,
         bottom: bottomOffset,
         alignItems: "center",
-        paddingHorizontal: 14,
+        paddingHorizontal: compact ? 10 : 14,
       }}
     >
       <View
         accessibilityRole="tablist"
         style={{
           width: "100%",
-          maxWidth: 500,
+          maxWidth: compact ? 540 : 500,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
           backgroundColor: soft.floatingBarBg,
           borderRadius: 28,
           borderCurve: "continuous",
-          paddingHorizontal: 8,
+          paddingHorizontal: compact ? 5 : 8,
           paddingVertical: 7,
           borderWidth: 1,
           borderTopColor: soft.borderHighlight,
@@ -148,7 +152,7 @@ export function FloatingTabBar({
                 justifyContent: "center",
                 gap: 2,
                 paddingVertical: 6,
-                paddingHorizontal: 4,
+                paddingHorizontal: compact ? 2 : 4,
                 backgroundColor: isFocused ? soft.floatingBarActiveBg : "transparent",
                 borderWidth: isFocused ? 1 : 0,
                 borderColor: isFocused
@@ -162,13 +166,15 @@ export function FloatingTabBar({
             >
               <MaterialIcons
                 name={isFocused ? icons.active : icons.inactive}
-                size={21}
+                size={compact ? 19 : 21}
                 color={isFocused ? soft.floatingBarActiveText : soft.floatingBarInactiveText}
               />
               <Text
                 numberOfLines={1}
+                adjustsFontSizeToFit={compact}
+                minimumFontScale={0.82}
                 style={{
-                  fontSize: 10.5,
+                  fontSize: compact ? 9.5 : 10.5,
                   color: isFocused ? soft.floatingBarActiveText : soft.floatingBarInactiveText,
                   ...font(isFocused ? "bodyBold" : "bodyMedium"),
                 }}

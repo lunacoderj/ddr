@@ -56,6 +56,7 @@ function RootNavigator() {
         <Stack.Screen name="attendant" options={{ title: "Attendant Portal" }} />
         <Stack.Screen name="principal" options={{ title: "Principal Portal" }} />
         <Stack.Screen name="accountant" options={{ title: "Accountant Portal" }} />
+        <Stack.Screen name="super-admin" options={{ title: "Super Admin Portal" }} />
         <Stack.Screen name="portal/[role]" options={{ title: "Portal" }} />
         <Stack.Screen name="college/[slug]" options={{ title: "College" }} />
         <Stack.Screen name="course/[slug]" options={{ title: "Course Details" }} />

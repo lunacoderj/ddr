@@ -115,6 +115,16 @@ export default function MobilePortalShellScreen() {
       user.roles.includes("accountant")
     ) {
       router.replace("/accountant/home" as never);
+      return;
+    }
+    if (
+      !isRestoring &&
+      expectedRole === "super_admin" &&
+      user &&
+      user.accountStatus === "active" &&
+      user.roles.includes("super_admin")
+    ) {
+      router.replace("/super-admin/home" as never);
     }
   }, [sessionStatus, isRestoring, expectedRole, user]);
 
